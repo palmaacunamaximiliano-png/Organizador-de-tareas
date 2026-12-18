@@ -1,0 +1,6 @@
+{
+  "name": "Group A calendar",
+  "image": "mcr.microsoft.com/devcontainers/python:3.13",
+  "postCreateCommand": "pip install -r calendar/requirements.txt",
+  "forwardPorts": [8000]
+}

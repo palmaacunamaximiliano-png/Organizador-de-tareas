@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team availability</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 42rem; margin: auto; padding: 1rem; }
+  button, input { font: inherit; padding: .6rem .8rem; margin: .25rem 0; max-width: 100%; box-sizing: border-box; }
+  section { border-top: 1px solid #8886; padding: .75rem 0; }
+  h2 { font-size: 1.1rem; margin: 0 0 .5rem; }
+  ul { padding-left: 1.2rem; margin: .25rem 0; }
+  [hidden] { display: none; }
+</style>
+<h1>Team availability</h1>
+<p id="message" role="status"></p>
+
+<section id="signed-out" hidden>
+  <h2>Sign in</h2>
+  <p>New here? Enter the team invite code first.</p>
+  <label>Invite code <input id="code" autocomplete="off"></label>
+  <button id="join">Use code</button><br>
+  <button data-connect="google">Sign in with Google</button>
+  <button data-connect="microsoft">Sign in with Outlook</button>
+  <button id="demo" hidden>Try the demo team</button>
+</section>
+
+<main id="signed-in" hidden>
+  <section>
+    <h2 id="name"></h2>
+    <p>Calendars: <span id="connections"></span></p>
+    <button data-connect="google">Connect Google</button>
+    <button data-connect="microsoft">Connect Outlook</button>
+    <button id="zone"></button>
+    <button id="logout">Sign out</button>
+  </section>
+  <section>
+    <h2>Add a work shift</h2>
+    <label>From <input id="from" type="datetime-local"></label>
+    <label>To <input id="to" type="datetime-local"></label>
+    <button id="add">Add</button>
+  </section>
+  <section><h2>Everyone can meet</h2><p id="unknown"></p><ul id="slots"></ul></section>
+  <section><h2>Busy times</h2><div id="members"></div></section>
+  <p>Times are shown in this device's time zone.</p>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+async function api(method, path, body) {
+  const response = await fetch(path, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : {},
+    body: body && JSON.stringify(body),
+  });
+  if (response.status === 204) return null;
+  const data = await response.json();
+  if (!response.ok) {
+    const error = new Error(typeof data.detail === "string" ? data.detail : "Please check the values");
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+// Runs an action and shows any error on the page.
+const run = action => async () => {
+  $("message").textContent = "";
+  try { await action(); } catch (error) { $("message").textContent = error.message; }
+};
+
+const format = new Intl.DateTimeFormat("en", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+function fill(list, blocks, empty) {
+  list.replaceChildren(...(blocks.length ? blocks : [null]).map(block => {
+    const item = document.createElement("li");
+    item.textContent = block ? format.formatRange(new Date(block.start), new Date(block.end)) : empty;
+    return item;
+  }));
+}
+
+async function load() {
+  const health = await api("GET", "/health");
+  $("demo").hidden = !health.demo;
+  document.querySelectorAll("[data-connect]").forEach(b => b.disabled = !health.providers[b.dataset.connect]);
+  let me = null;
+  try { me = await api("GET", "/me"); } catch (error) { if (error.status !== 401) throw error; }
+  $("signed-out").hidden = !!me;
+  $("signed-in").hidden = !me;
+  if (!me) return;
+  $("name").textContent = `${me.name} · ${me.timezone}`;
+  $("connections").textContent = me.connections.join(", ") || "none yet";
+  $("zone").textContent = `Set my time zone to ${deviceZone}`;
+  $("zone").hidden = me.timezone === deviceZone;
+  const team = await api("GET", "/availability");
+  fill($("slots"), team.common_slots, "No common time in the next 7 days");
+  $("unknown").textContent = team.unknown_members.length
+    ? `Not confirmed for: ${team.unknown_members.join(", ")}. They need to reconnect their calendar.` : "";
+  $("members").replaceChildren(...team.members.flatMap(member => {
+    const title = document.createElement("strong"), list = document.createElement("ul");
+    title.textContent = `${member.name} · ${member.timezone}`;
+    fill(list, member.busy, "Nothing in the next 7 days");
+    return [title, list];
+  }));
+}
+
+document.querySelectorAll("[data-connect]").forEach(b => b.onclick = () => location.href = `/auth/${b.dataset.connect}/login`);
+$("join").onclick = run(async () => {
+  await api("POST", "/auth/join", { code: $("code").value.trim() });
+  $("message").textContent = "Code accepted. Now sign in.";
+});
+$("demo").onclick = run(async () => { await api("POST", "/demo"); await load(); });
+$("logout").onclick = run(async () => { await api("POST", "/auth/logout"); await load(); });
+$("zone").onclick = run(async () => { await api("PATCH", "/me", { timezone: deviceZone }); await load(); });
+$("add").onclick = run(async () => {
+  if (!$("from").value || !$("to").value) throw new Error("Choose a start and an end");
+  await api("POST", "/shifts", { starts_at: new Date($("from").value).toISOString(), ends_at: new Date($("to").value).toISOString() });
+  await load();
+});
+run(load)();
+</script>
+</html>
