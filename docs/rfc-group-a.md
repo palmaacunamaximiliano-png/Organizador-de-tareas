@@ -1,7 +1,13 @@
 # RFC: Calendar and availability (Group A)
 
 - **Status:** Draft, for Group A to discuss
-- **Authors:** Clemente Páez, (add the rest of Group A)
+- **Authors:**
+  - Clemente Páez
+  - Matias Vela
+  - Maximiliano Palma
+  - Jean Carlo Vignatti
+  - Francisco (last name)
+  - André (last name)
 
 ## Problem
 
