@@ -1,12 +1,13 @@
 # RFC: Calendar and availability (Group A)
 
 - **Status:** Draft, for Group A to discuss
-- **Authors:**
+- **Authors (Group A):** Clemente Páez, Matias Vela, Maximiliano Palma
+- **Users of the tool:**
   - Clemente Páez
   - Matias Vela
   - Maximiliano Palma
   - Jean Carlo Vignatti
-  - Francisco (last name)
+  - Francisco Gangitano
   - André (last name)
 
 ## Problem
