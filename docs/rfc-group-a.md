@@ -7,7 +7,7 @@
   - Matias Vela
   - Maximiliano Palma
   - Jean Carlo Vignatti
-  - Francisco Gangitano
+  - Francesco Gangitano
   - André (last name)
 
 ## Problem
