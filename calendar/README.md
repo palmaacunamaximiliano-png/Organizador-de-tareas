@@ -55,6 +55,20 @@ Some universities and employers block outside apps. Those members can use a pers
 
 Restart the app after changing `.env`.
 
+## Publish it for the team (free)
+
+The database lives in Neon and the app in Render.
+
+1. In [Neon](https://neon.com), create a project and copy its connection string (`postgresql://...`). It contains a password, so treat it as a secret.
+2. In [Render](https://dashboard.render.com), choose **New > Blueprint**, connect this repository and pick the branch. Render reads `render.yaml`.
+3. Enter `DATABASE_URL` (from Neon), `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` when Render asks.
+4. Copy the app's address. In Google Cloud, add `<address>/auth/google/callback` to the client's redirect URIs.
+5. Find `INVITE_CODE` in Render under **Environment**. Share it privately with the team.
+
+Each member needs to be a Google test user. The free server sleeps after 15 minutes without visits, and the next visit takes about a minute.
+
+For Outlook, add `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET` under **Environment**.
+
 ## Endpoints
 
 | Method | Path | What it does |
@@ -75,7 +89,7 @@ Restart the app after changing `.env`.
 | `app/main.py` | Endpoints |
 | `app/providers.py` | Google and Microsoft, behind one interface |
 | `app/availability.py` | Time calculations, no network or database |
-| `app/db.py` | Tables and token encryption |
+| `app/db.py` | SQLite or Postgres, tables and token encryption |
 | `app/config.py`, `app/setup.py` | Settings and secrets |
 | `app/index.html` | Simple test page |
 
@@ -83,8 +97,7 @@ Run the tests with `pytest`. They simulate Google and Microsoft.
 
 ## Known limits
 
-- Not yet tested against real Google and Microsoft accounts.
+- Google sign in works with a real account. Microsoft has only been tested with a simulation.
 - One team per installation. Only each person's main calendar is read.
-- SQLite needs a disk that persists. Many free hosts erase it on restart, so a deployment needs a hosted database.
 - No limit on invite code attempts. Keep the long generated code.
 - Deleting an account removes our stored tokens. To also revoke access, remove the app in your Google or Microsoft account settings.

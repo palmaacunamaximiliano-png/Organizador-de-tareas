@@ -3,7 +3,6 @@
 import base64
 import hashlib
 import secrets
-import sqlite3
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -17,7 +16,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app import config
 from app.availability import Block, free_slots, merge, night_blocks
-from app.db import create_tables, decrypt, encrypt, get_db
+from app.db import Database, create_tables, decrypt, encrypt, get_db
 from app.providers import PROVIDERS, Provider, ProviderError, as_text, parse_utc
 
 
@@ -35,10 +34,10 @@ app.add_middleware(
     https_only=config.BASE_URL.startswith("https://"),
 )
 
-Db = Annotated[sqlite3.Connection, Depends(get_db)]
+Db = Annotated[Database, Depends(get_db)]
 
 
-def current_user(request: Request, db: Db) -> sqlite3.Row:
+def current_user(request: Request, db: Db) -> dict:
     user = db.execute(
         "SELECT * FROM users WHERE id = ?", (request.session.get("user_id"),)
     ).fetchone()
@@ -47,7 +46,7 @@ def current_user(request: Request, db: Db) -> sqlite3.Row:
     return user
 
 
-User = Annotated[sqlite3.Row, Depends(current_user)]
+User = Annotated[dict, Depends(current_user)]
 
 
 def find_provider(name: str) -> Provider:
@@ -144,15 +143,16 @@ def callback(
         user_id = owner["user_id"]
     elif request.session.get("invited"):
         user_id = db.execute(
-            "INSERT INTO users (name, timezone) VALUES (?, ?)",
+            "INSERT INTO users (name, timezone) VALUES (?, ?) RETURNING id",
             (display_name, config.DEFAULT_TIMEZONE),
-        ).lastrowid
+        ).fetchone()["id"]
     else:
         raise HTTPException(403, "Enter the invite code first")
 
     db.execute(
-        "INSERT OR REPLACE INTO connections (user_id, provider, subject, refresh_token)"
-        " VALUES (?, ?, ?, ?)",
+        "INSERT INTO connections (user_id, provider, subject, refresh_token) VALUES (?, ?, ?, ?)"
+        " ON CONFLICT (user_id, provider) DO UPDATE"
+        " SET subject = excluded.subject, refresh_token = excluded.refresh_token",
         (user_id, name, subject, encrypt(tokens["refresh_token"])),
     )
     db.commit()
@@ -219,9 +219,9 @@ def add_shift(body: Shift, user: User, db: Db) -> dict:
         raise HTTPException(422, "A shift must end after it starts and last 24 hours at most")
     starts_at, ends_at = as_text(body.starts_at), as_text(body.ends_at)
     shift_id = db.execute(
-        "INSERT INTO shifts (user_id, starts_at, ends_at) VALUES (?, ?, ?)",
+        "INSERT INTO shifts (user_id, starts_at, ends_at) VALUES (?, ?, ?) RETURNING id",
         (user["id"], starts_at, ends_at),
-    ).lastrowid
+    ).fetchone()["id"]
     return {"id": shift_id, "starts_at": starts_at, "ends_at": ends_at}
 
 
@@ -237,7 +237,7 @@ def delete_shift(shift_id: int, user: User, db: Db) -> None:
 # ---------- Team availability ----------
 
 
-def calendar_busy(db: sqlite3.Connection, user_id: int, start: datetime, end: datetime):
+def calendar_busy(db: Database, user_id: int, start: datetime, end: datetime):
     """Ask every connected calendar. Nothing we read here is stored."""
     blocks: list[Block] = []
     connections = db.execute("SELECT * FROM connections WHERE user_id = ?", (user_id,)).fetchall()
@@ -323,8 +323,9 @@ def demo(request: Request, db: Db) -> None:
     ]
     for name, timezone, first_hour, last_hour in people:
         user_id = db.execute(
-            "INSERT INTO users (team_id, name, timezone) VALUES ('demo', ?, ?)", (name, timezone)
-        ).lastrowid
+            "INSERT INTO users (team_id, name, timezone) VALUES ('demo', ?, ?) RETURNING id",
+            (name, timezone),
+        ).fetchone()["id"]
         for day in range(0, 8, 2):
             date = today + timedelta(days=day)
             db.execute(

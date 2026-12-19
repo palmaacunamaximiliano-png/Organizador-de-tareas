@@ -1,52 +1,81 @@
-"""SQLite storage. Times are stored as UTC ISO text."""
+"""Storage. SQLite by default, or Postgres if DATABASE_URL is set.
+
+Queries are written once, with ? for values, and work in both.
+Times are stored as UTC ISO text.
+"""
 
 import sqlite3
 from collections.abc import Iterator
 
+import psycopg
 from cryptography.fernet import Fernet
+from psycopg.rows import dict_row
 
 from app import config
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    team_id TEXT NOT NULL DEFAULT 'default',
-    name TEXT NOT NULL,
-    timezone TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS connections (
-    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    provider TEXT NOT NULL,
-    subject TEXT NOT NULL,          -- the user's permanent id at the provider
-    refresh_token TEXT NOT NULL,    -- encrypted
-    PRIMARY KEY (user_id, provider),
-    UNIQUE (provider, subject)
-);
-CREATE TABLE IF NOT EXISTS shifts (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    starts_at TEXT NOT NULL,
-    ends_at TEXT NOT NULL
-);
-"""
+SCHEMA = [
+    """CREATE TABLE IF NOT EXISTS users (
+        id {auto_id},
+        team_id TEXT NOT NULL DEFAULT 'default',
+        name TEXT NOT NULL,
+        timezone TEXT NOT NULL
+    )""",
+    # subject is the user's permanent id at the provider. refresh_token is encrypted.
+    """CREATE TABLE IF NOT EXISTS connections (
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        provider TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        refresh_token TEXT NOT NULL,
+        PRIMARY KEY (user_id, provider),
+        UNIQUE (provider, subject)
+    )""",
+    """CREATE TABLE IF NOT EXISTS shifts (
+        id {auto_id},
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        starts_at TEXT NOT NULL,
+        ends_at TEXT NOT NULL
+    )""",
+]
 
 
-def connect() -> sqlite3.Connection:
-    db = sqlite3.connect(config.DATABASE, check_same_thread=False)
-    db.row_factory = sqlite3.Row
-    db.execute("PRAGMA foreign_keys = ON")
-    return db
+class Database:
+    """One open connection, to SQLite or Postgres."""
+
+    def __init__(self):
+        self.is_postgres = bool(config.DATABASE_URL)
+        if self.is_postgres:
+            self.connection = psycopg.connect(
+                config.DATABASE_URL, row_factory=dict_row, prepare_threshold=None
+            )
+        else:
+            self.connection = sqlite3.connect(config.DATABASE, check_same_thread=False)
+            self.connection.row_factory = sqlite3.Row
+            self.connection.execute("PRAGMA foreign_keys = ON")
+
+    def execute(self, query: str, values: tuple = ()):
+        if self.is_postgres:
+            query = query.replace("?", "%s")  # Postgres uses %s for values
+        return self.connection.execute(query, values)
+
+    def commit(self) -> None:
+        self.connection.commit()
+
+    def close(self) -> None:
+        self.connection.close()
 
 
 def create_tables() -> None:
-    db = connect()
-    db.executescript(SCHEMA)
+    db = Database()
+    auto_id = "SERIAL PRIMARY KEY" if db.is_postgres else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    for table in SCHEMA:
+        db.execute(table.format(auto_id=auto_id))
+    db.commit()
     db.close()
 
 
-def get_db() -> Iterator[sqlite3.Connection]:
+def get_db() -> Iterator[Database]:
     """One connection per request. Saves only if the request succeeded."""
-    db = connect()
+    db = Database()
     try:
         yield db
         db.commit()

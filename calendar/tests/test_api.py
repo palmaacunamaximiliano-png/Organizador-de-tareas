@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import config, providers
-from app.db import connect
+from app.db import Database
 from app.main import app
 
 START = "2026-12-21T00:00:00Z"
@@ -73,6 +73,18 @@ def client(tmp_path, monkeypatch, internet):
     monkeypatch.setattr(config, "DATABASE", str(tmp_path / "test.db"))
     with TestClient(app, follow_redirects=False) as test_client:
         yield test_client
+    if config.DATABASE_URL:
+        db = Database()
+        db.execute("DROP TABLE shifts, connections, users")
+        db.commit()
+        db.close()
+
+
+def query(text):
+    db = Database()
+    row = db.execute(text).fetchone()
+    db.close()
+    return row
 
 
 def sign_in(client, provider="google", invite=True):
@@ -142,6 +154,13 @@ def test_one_person_can_link_both_calendars(client):
     assert len(team["members"][0]["busy"]) == 3
 
 
+def test_reconnecting_replaces_the_old_token(client):
+    sign_in(client)
+    assert sign_in(client, invite=False).status_code == 307
+    assert query("SELECT COUNT(*) AS total FROM connections")["total"] == 1
+    assert query("SELECT COUNT(*) AS total FROM users")["total"] == 1
+
+
 def test_cannot_take_a_calendar_from_another_member(client, internet):
     sign_in(client)
     client.post("/auth/logout")
@@ -161,7 +180,7 @@ def test_broken_connection_is_reported_not_shown_as_free(client, internet):
 
 def test_tokens_are_encrypted_and_never_returned(client):
     sign_in(client)
-    stored = connect().execute("SELECT refresh_token FROM connections").fetchone()[0]
+    stored = query("SELECT refresh_token FROM connections")["refresh_token"]
     assert "secret-refresh-token" not in stored
     assert "token" not in json.dumps(client.get("/me").json())
 
@@ -192,7 +211,7 @@ def test_time_zone_is_checked(client):
 def test_delete_account_removes_tokens(client):
     sign_in(client)
     assert client.delete("/me").status_code == 204
-    assert connect().execute("SELECT COUNT(*) FROM connections").fetchone()[0] == 0
+    assert query("SELECT COUNT(*) AS total FROM connections")["total"] == 0
     assert client.get("/me").status_code == 401
 
 

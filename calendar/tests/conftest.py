@@ -13,4 +13,6 @@ os.environ.update(
     MICROSOFT_CLIENT_ID="microsoft-id",
     MICROSOFT_CLIENT_SECRET="microsoft-secret",
     DEFAULT_TIMEZONE="UTC",
+    # Set TEST_DATABASE_URL to run the same tests on an empty Postgres database.
+    DATABASE_URL=os.environ.get("TEST_DATABASE_URL", ""),
 )

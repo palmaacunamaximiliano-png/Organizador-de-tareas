@@ -1,0 +1,28 @@
+# Render reads this file to create the server. Steps are in calendar/README.md.
+services:
+  - type: web
+    name: team-calendar
+    runtime: python
+    plan: free
+    rootDir: calendar
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.7"
+      - key: DEMO_MODE
+        value: "0"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: TOKEN_KEY
+        generateValue: true
+      - key: INVITE_CODE
+        generateValue: true
+      # Render asks for these when you create the service.
+      - key: DATABASE_URL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false

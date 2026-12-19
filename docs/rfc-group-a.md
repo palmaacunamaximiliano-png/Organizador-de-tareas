@@ -53,7 +53,7 @@ We store name, time zone, shifts, the provider's account ID and an encrypted acc
 |---|---|
 | Google ends authorizations after 7 days while the app is in Testing | Accept it this week. Show "reconnect needed", never "free". Review publishing later. |
 | A university or employer blocks our Microsoft app | Personal account or manual shifts. |
-| Free hosting erases local files (Render does this on restart) | Use a hosted free Postgres. Compare expiry rules: Render's free one expires after 30 days. |
+| Free hosting erases local files (Render does this on restart) | Keep the data in Neon's free Postgres, which has no time limit. Render's free one expires after 30 days. |
 | GitHub Pages cannot run the API | Pages for a future frontend, a separate host for the API. |
 
 ## Done when
