@@ -1,0 +1,6 @@
+[tool.ruff]
+line-length = 100
+lint.select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

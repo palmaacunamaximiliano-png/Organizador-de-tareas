@@ -1,0 +1,224 @@
+"""Full sign in and availability flow, with Google and Microsoft simulated."""
+
+import json
+from urllib.parse import parse_qs, urlparse
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app import config, providers
+from app.db import Database
+from app.main import app
+
+START = "2026-12-21T00:00:00Z"
+
+
+class FakeInternet:
+    """Answers the way the Google and Microsoft documentation describes."""
+
+    def __init__(self):
+        self.subject = "person-1"
+        self.broken = False
+        self.calendar_error = ""
+
+    def request(self, method, url, **options):
+        request = httpx.Request(method, url)
+        if self.broken:
+            return httpx.Response(400, json={"error": "invalid_grant"}, request=request)
+        if "freeBusy" in url and self.calendar_error:
+            error = {"code": 403, "errors": [{"reason": self.calendar_error}]}
+            return httpx.Response(403, json={"error": error}, request=request)
+        return httpx.Response(200, json=self.answer(url, options), request=request)
+
+    def answer(self, url, options):
+        if "token" in url:
+            return {
+                "access_token": "access",
+                "refresh_token": "secret-refresh-token",
+                "scope": "openid profile",
+            }
+        if "userinfo" in url:
+            return {"sub": self.subject, "name": f"Google {self.subject}"}
+        if "freeBusy" in url:
+            busy = [{"start": "2026-12-21T09:00:00Z", "end": "2026-12-21T10:00:00Z"}]
+            return {"calendars": {"primary": {"busy": busy}}}
+        if "calendarView" in url:
+
+            def event(start, end, show_as):
+                return {
+                    "start": {"dateTime": f"2026-12-21T{start}:00:00.0000000"},
+                    "end": {"dateTime": f"2026-12-21T{end}:00:00.0000000"},
+                    "showAs": show_as,
+                }
+
+            if "page2" in url:
+                return {"value": [event("15", "16", "busy")]}
+            return {
+                "value": [event("12", "13", "busy"), event("18", "19", "free")],
+                "@odata.nextLink": "https://graph.microsoft.com/v1.0/me/calendarView?page2",
+            }
+        return {"id": self.subject, "displayName": f"Outlook {self.subject}"}
+
+
+@pytest.fixture
+def internet(monkeypatch):
+    fake = FakeInternet()
+    monkeypatch.setattr(providers.httpx, "request", fake.request)
+    return fake
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch, internet):
+    monkeypatch.setattr(config, "DATABASE", str(tmp_path / "test.db"))
+    with TestClient(app, follow_redirects=False) as test_client:
+        yield test_client
+    if config.DATABASE_URL:
+        db = Database()
+        db.execute("DROP TABLE shifts, connections, users")
+        db.commit()
+        db.close()
+
+
+def query(text):
+    db = Database()
+    row = db.execute(text).fetchone()
+    db.close()
+    return row
+
+
+def sign_in(client, provider="google", invite=True):
+    if invite:
+        assert client.post("/auth/join", json={"code": "let-me-in"}).status_code == 204
+    location = client.get(f"/auth/{provider}/login").headers["location"]
+    state = parse_qs(urlparse(location).query)["state"][0]
+    return client.get(f"/auth/{provider}/callback", params={"state": state, "code": "abc"})
+
+
+def test_private_data_needs_sign_in(client):
+    for path in ("/me", "/shifts", "/availability"):
+        assert client.get(path).status_code == 401
+
+
+def test_strangers_cannot_join(client):
+    assert client.post("/auth/join", json={"code": "wrong"}).status_code == 403
+    assert sign_in(client, invite=False).status_code == 403
+
+
+def test_callback_rejects_a_wrong_state(client):
+    client.get("/auth/google/login")
+    answer = client.get("/auth/google/callback", params={"state": "forged", "code": "abc"})
+    assert answer.status_code == 400
+
+
+@pytest.mark.parametrize("reason", ["insufficientPermissions", "accessNotConfigured"])
+def test_sign_in_fails_with_a_reason_if_the_calendar_cannot_be_read(client, internet, reason):
+    internet.calendar_error = reason
+    answer = sign_in(client)
+    assert answer.status_code == 502
+    assert reason in answer.json()["detail"]
+    assert "secret-refresh-token" not in answer.text
+    assert client.get("/me").status_code == 401
+
+
+def test_sign_in_works_whatever_the_permission_is_called(client):
+    # The fake provider never lists the calendar permission, yet the calendar can be read.
+    assert sign_in(client).status_code == 307
+
+
+def test_google_busy_times(client):
+    assert sign_in(client).status_code == 307
+    team = client.get("/availability", params={"start": START, "days": 1}).json()
+    assert team["members"][0]["busy"] == [
+        {"start": "2026-12-21T09:00:00Z", "end": "2026-12-21T10:00:00Z"}
+    ]
+    assert team["common_slots"] == [
+        {"start": "2026-12-21T08:00:00Z", "end": "2026-12-21T09:00:00Z"},
+        {"start": "2026-12-21T10:00:00Z", "end": "2026-12-21T22:00:00Z"},
+    ]
+
+
+def test_outlook_reads_all_pages_and_ignores_free_events(client):
+    sign_in(client, "microsoft")
+    team = client.get("/availability", params={"start": START, "days": 1}).json()
+    starts = [block["start"][11:13] for block in team["members"][0]["busy"]]
+    assert starts == ["12", "15"]
+
+
+def test_one_person_can_link_both_calendars(client):
+    sign_in(client, "google")
+    sign_in(client, "microsoft", invite=False)
+    assert sorted(client.get("/me").json()["connections"]) == ["google", "microsoft"]
+    team = client.get("/availability", params={"start": START, "days": 1}).json()
+    assert len(team["members"]) == 1
+    assert len(team["members"][0]["busy"]) == 3
+
+
+def test_reconnecting_replaces_the_old_token(client):
+    sign_in(client)
+    assert sign_in(client, invite=False).status_code == 307
+    assert query("SELECT COUNT(*) AS total FROM connections")["total"] == 1
+    assert query("SELECT COUNT(*) AS total FROM users")["total"] == 1
+
+
+def test_cannot_take_a_calendar_from_another_member(client, internet):
+    sign_in(client)
+    client.post("/auth/logout")
+    internet.subject = "person-2"
+    sign_in(client)
+    internet.subject = "person-1"
+    assert sign_in(client, invite=False).status_code == 409
+
+
+def test_broken_connection_is_reported_not_shown_as_free(client, internet):
+    sign_in(client)
+    internet.broken = True
+    team = client.get("/availability").json()
+    assert team["members"][0]["status"] == "reconnect_needed"
+    assert team["unknown_members"] == ["Google person-1"]
+
+
+def test_tokens_are_encrypted_and_never_returned(client):
+    sign_in(client)
+    stored = query("SELECT refresh_token FROM connections")["refresh_token"]
+    assert "secret-refresh-token" not in stored
+    assert "token" not in json.dumps(client.get("/me").json())
+
+
+def test_shifts_count_as_busy_and_belong_to_one_person(client, internet):
+    sign_in(client)
+    shift = {"starts_at": "2026-12-21T11:00:00-05:00", "ends_at": "2026-12-21T15:00:00-05:00"}
+    created = client.post("/shifts", json=shift).json()
+    assert created["starts_at"] == "2026-12-21T16:00:00Z"
+    client.post("/auth/logout")
+    internet.subject = "person-2"
+    sign_in(client)
+    assert client.delete(f"/shifts/{created['id']}").status_code == 404
+
+
+def test_shift_must_end_after_it_starts(client):
+    sign_in(client)
+    shift = {"starts_at": "2026-12-21T15:00:00Z", "ends_at": "2026-12-21T11:00:00Z"}
+    assert client.post("/shifts", json=shift).status_code == 422
+
+
+def test_time_zone_is_checked(client):
+    sign_in(client)
+    assert client.patch("/me", json={"timezone": "America/Santiago"}).status_code == 200
+    assert client.patch("/me", json={"timezone": "Not/AZone"}).status_code == 422
+
+
+def test_delete_account_removes_tokens(client):
+    sign_in(client)
+    assert client.delete("/me").status_code == 204
+    assert query("SELECT COUNT(*) AS total FROM connections")["total"] == 0
+    assert client.get("/me").status_code == 401
+
+
+def test_demo_is_off_by_default_and_separate_from_the_real_team(client, monkeypatch):
+    assert client.post("/demo").status_code == 404
+    sign_in(client)
+    monkeypatch.setattr(config, "DEMO_MODE", True)
+    assert client.post("/demo").status_code == 204
+    names = [member["name"] for member in client.get("/availability").json()["members"]]
+    assert len(names) == 3 and all("demo" in name for name in names)

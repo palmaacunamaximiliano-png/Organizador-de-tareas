@@ -1,0 +1,340 @@
+"""The API. Start it with: uvicorn app.main:app --reload"""
+
+import base64
+import hashlib
+import secrets
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Annotated
+from zoneinfo import ZoneInfo
+
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, RedirectResponse
+from pydantic import AwareDatetime, BaseModel
+from starlette.middleware.sessions import SessionMiddleware
+
+from app import config
+from app.availability import Block, free_slots, merge, night_blocks
+from app.db import Database, create_tables, decrypt, encrypt, get_db
+from app.providers import PROVIDERS, Provider, ProviderError, as_text, parse_utc
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    create_tables()
+    yield
+
+
+app = FastAPI(title="Group A: Calendar and availability", version="0.1.0", lifespan=lifespan)
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=config.SESSION_SECRET,
+    same_site="lax",
+    https_only=config.BASE_URL.startswith("https://"),
+)
+
+Db = Annotated[Database, Depends(get_db)]
+
+
+def current_user(request: Request, db: Db) -> dict:
+    user = db.execute(
+        "SELECT * FROM users WHERE id = ?", (request.session.get("user_id"),)
+    ).fetchone()
+    if user is None:
+        raise HTTPException(401, "Sign in first")
+    return user
+
+
+User = Annotated[dict, Depends(current_user)]
+
+
+def find_provider(name: str) -> Provider:
+    if name not in PROVIDERS:
+        raise HTTPException(404, "Unknown provider")
+    if not PROVIDERS[name].is_configured():
+        raise HTTPException(503, f"{name} is not configured yet. See the README.")
+    return PROVIDERS[name]
+
+
+# ---------- Page and status ----------
+
+
+@app.get("/", include_in_schema=False)
+def home() -> FileResponse:
+    return FileResponse(Path(__file__).parent / "index.html")
+
+
+@app.get("/health")
+def health() -> dict:
+    return {
+        "status": "ok",
+        "demo": config.DEMO_MODE,
+        "providers": {name: p.is_configured() for name, p in PROVIDERS.items()},
+    }
+
+
+# ---------- Sign in ----------
+
+
+class Join(BaseModel):
+    code: str
+
+
+@app.post("/auth/join", status_code=204)
+def join(body: Join, request: Request) -> None:
+    """New people need the team's invite code once, before their first sign in."""
+    if not secrets.compare_digest(body.code.encode(), config.INVITE_CODE.encode()):
+        raise HTTPException(403, "Wrong invite code")
+    request.session["invited"] = True
+
+
+@app.get("/auth/{name}/login")
+def login(name: str, request: Request) -> RedirectResponse:
+    """Send the person to Google or Microsoft."""
+    provider = find_provider(name)
+    state = secrets.token_urlsafe(32)
+    verifier = secrets.token_urlsafe(64)
+    digest = hashlib.sha256(verifier.encode()).digest()
+    challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
+    request.session["oauth"] = {"provider": name, "state": state, "verifier": verifier}
+    return RedirectResponse(
+        provider.login_url(f"{config.BASE_URL}/auth/{name}/callback", state, challenge)
+    )
+
+
+@app.get("/auth/{name}/callback", include_in_schema=False)
+def callback(
+    name: str, request: Request, db: Db, state: str = "", code: str = "", error: str = ""
+) -> RedirectResponse:
+    """The person comes back here. Sign them in, or link a second calendar."""
+    provider = find_provider(name)
+    started = request.session.pop("oauth", None)
+    if (
+        not started
+        or started["provider"] != name
+        or not secrets.compare_digest(started["state"].encode(), state.encode())
+    ):
+        raise HTTPException(400, "This sign in expired. Please start again.")
+    if error or not code:
+        raise HTTPException(400, "Sign in was cancelled")
+
+    try:
+        tokens = provider.exchange_code(
+            code, f"{config.BASE_URL}/auth/{name}/callback", started["verifier"]
+        )
+        provider.check_calendar(tokens)
+        subject, display_name = provider.identity(tokens["access_token"])
+    except ProviderError as problem:
+        raise HTTPException(502, str(problem)) from problem
+
+    owner = db.execute(
+        "SELECT user_id FROM connections WHERE provider = ? AND subject = ?", (name, subject)
+    ).fetchone()
+    signed_in = db.execute(
+        "SELECT id FROM users WHERE id = ?", (request.session.get("user_id"),)
+    ).fetchone()
+
+    if owner and signed_in and owner["user_id"] != signed_in["id"]:
+        raise HTTPException(409, "That calendar already belongs to another member")
+    if signed_in:
+        user_id = signed_in["id"]
+    elif owner:
+        user_id = owner["user_id"]
+    elif request.session.get("invited"):
+        user_id = db.execute(
+            "INSERT INTO users (name, timezone) VALUES (?, ?) RETURNING id",
+            (display_name, config.DEFAULT_TIMEZONE),
+        ).fetchone()["id"]
+    else:
+        raise HTTPException(403, "Enter the invite code first")
+
+    db.execute(
+        "INSERT INTO connections (user_id, provider, subject, refresh_token) VALUES (?, ?, ?, ?)"
+        " ON CONFLICT (user_id, provider) DO UPDATE"
+        " SET subject = excluded.subject, refresh_token = excluded.refresh_token",
+        (user_id, name, subject, encrypt(tokens["refresh_token"])),
+    )
+    db.commit()
+    request.session.clear()
+    request.session["user_id"] = user_id
+    return RedirectResponse("/")
+
+
+@app.post("/auth/logout", status_code=204)
+def logout(request: Request) -> None:
+    request.session.clear()
+
+
+# ---------- My account ----------
+
+
+class Profile(BaseModel):
+    timezone: str
+
+
+@app.get("/me")
+def me(user: User, db: Db) -> dict:
+    rows = db.execute("SELECT provider FROM connections WHERE user_id = ?", (user["id"],))
+    return {**dict(user), "connections": [row["provider"] for row in rows]}
+
+
+@app.patch("/me")
+def update_me(body: Profile, user: User, db: Db) -> dict:
+    try:
+        ZoneInfo(body.timezone)
+    except (KeyError, ValueError, OSError) as problem:
+        raise HTTPException(422, "Use a name like America/Santiago") from problem
+    db.execute("UPDATE users SET timezone = ? WHERE id = ?", (body.timezone, user["id"]))
+    return {**dict(user), "timezone": body.timezone}
+
+
+@app.delete("/me", status_code=204)
+def delete_me(request: Request, user: User, db: Db) -> None:
+    """Deletes the account, its shifts and its stored calendar tokens."""
+    db.execute("DELETE FROM users WHERE id = ?", (user["id"],))
+    request.session.clear()
+
+
+# ---------- Shifts ----------
+
+
+class Shift(BaseModel):
+    starts_at: AwareDatetime
+    ends_at: AwareDatetime
+
+
+@app.get("/shifts")
+def list_shifts(user: User, db: Db) -> list[dict]:
+    rows = db.execute(
+        "SELECT id, starts_at, ends_at FROM shifts WHERE user_id = ? ORDER BY starts_at",
+        (user["id"],),
+    )
+    return [dict(row) for row in rows]
+
+
+@app.post("/shifts", status_code=201)
+def add_shift(body: Shift, user: User, db: Db) -> dict:
+    if not timedelta(0) < body.ends_at - body.starts_at <= timedelta(hours=24):
+        raise HTTPException(422, "A shift must end after it starts and last 24 hours at most")
+    starts_at, ends_at = as_text(body.starts_at), as_text(body.ends_at)
+    shift_id = db.execute(
+        "INSERT INTO shifts (user_id, starts_at, ends_at) VALUES (?, ?, ?) RETURNING id",
+        (user["id"], starts_at, ends_at),
+    ).fetchone()["id"]
+    return {"id": shift_id, "starts_at": starts_at, "ends_at": ends_at}
+
+
+@app.delete("/shifts/{shift_id}", status_code=204)
+def delete_shift(shift_id: int, user: User, db: Db) -> None:
+    deleted = db.execute(
+        "DELETE FROM shifts WHERE id = ? AND user_id = ?", (shift_id, user["id"])
+    ).rowcount
+    if not deleted:
+        raise HTTPException(404, "Shift not found")
+
+
+# ---------- Team availability ----------
+
+
+def calendar_busy(db: Database, user_id: int, start: datetime, end: datetime):
+    """Ask every connected calendar. Nothing we read here is stored."""
+    blocks: list[Block] = []
+    connections = db.execute("SELECT * FROM connections WHERE user_id = ?", (user_id,)).fetchall()
+    for connection in connections:
+        provider = PROVIDERS[connection["provider"]]
+        tokens = provider.refresh(decrypt(connection["refresh_token"]))
+        if tokens.get("refresh_token"):  # providers may replace the old token
+            db.execute(
+                "UPDATE connections SET refresh_token = ? WHERE user_id = ? AND provider = ?",
+                (encrypt(tokens["refresh_token"]), user_id, provider.name),
+            )
+            db.commit()
+        blocks += provider.busy(tokens["access_token"], start, end)
+    return blocks
+
+
+def show(blocks: list[Block]) -> list[dict]:
+    return [{"start": as_text(start), "end": as_text(end)} for start, end in blocks]
+
+
+@app.get("/availability")
+def availability(
+    user: User,
+    db: Db,
+    start: AwareDatetime | None = None,
+    days: Annotated[int, Query(ge=1, le=14)] = 7,
+    minutes: Annotated[int, Query(ge=15, le=480)] = 30,
+) -> dict:
+    """When each member is busy, and when the whole team can meet."""
+    begin = (start or datetime.now(UTC)).astimezone(UTC).replace(second=0, microsecond=0)
+    end = begin + timedelta(days=days)
+    members, unknown, everyone = [], [], []
+
+    for member in db.execute(
+        "SELECT * FROM users WHERE team_id = ? ORDER BY name", (user["team_id"],)
+    ).fetchall():
+        shifts = db.execute(
+            "SELECT * FROM shifts WHERE user_id = ? AND ends_at > ? AND starts_at < ?",
+            (member["id"], as_text(begin), as_text(end)),
+        )
+        busy = [(parse_utc(s["starts_at"]), parse_utc(s["ends_at"])) for s in shifts]
+        status = "ok"
+        try:
+            busy += calendar_busy(db, member["id"], begin, end)
+        except ProviderError:
+            # Not knowing is different from being free, so we say it.
+            status = "reconnect_needed"
+            unknown.append(member["name"])
+        members.append(
+            {
+                "id": member["id"],
+                "name": member["name"],
+                "timezone": member["timezone"],
+                "status": status,
+                "busy": show(merge(busy)),
+            }
+        )
+        everyone += busy + night_blocks(member["timezone"], begin, end)
+
+    return {
+        "start": as_text(begin),
+        "end": as_text(end),
+        "members": members,
+        "unknown_members": unknown,
+        "common_slots": show(free_slots(everyone, begin, end, minutes)),
+    }
+
+
+# ---------- Demo ----------
+
+
+@app.post("/demo", status_code=204)
+def demo(request: Request, db: Db) -> None:
+    """Fake team to try the app without Google or Microsoft."""
+    if not config.DEMO_MODE:
+        raise HTTPException(404, "Not Found")
+    db.execute("DELETE FROM users WHERE team_id = 'demo'")
+    today = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    people = [
+        ("Ana (demo)", "America/Santiago", 12, 18),
+        ("Ben (demo)", "America/New_York", 13, 21),
+        ("Chloe (demo)", "Europe/Paris", 8, 14),
+    ]
+    for name, timezone, first_hour, last_hour in people:
+        user_id = db.execute(
+            "INSERT INTO users (team_id, name, timezone) VALUES ('demo', ?, ?) RETURNING id",
+            (name, timezone),
+        ).fetchone()["id"]
+        for day in range(0, 8, 2):
+            date = today + timedelta(days=day)
+            db.execute(
+                "INSERT INTO shifts (user_id, starts_at, ends_at) VALUES (?, ?, ?)",
+                (
+                    user_id,
+                    as_text(date + timedelta(hours=first_hour)),
+                    as_text(date + timedelta(hours=last_hour)),
+                ),
+            )
+    request.session.clear()
+    request.session["user_id"] = user_id
