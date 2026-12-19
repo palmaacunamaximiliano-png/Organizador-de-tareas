@@ -4,6 +4,7 @@ services:
     name: team-calendar
     runtime: python
     plan: free
+    region: virginia  # same area as the Neon database (AWS US East 1)
     rootDir: calendar
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
