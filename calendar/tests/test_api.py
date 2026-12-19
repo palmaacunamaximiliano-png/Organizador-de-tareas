@@ -20,21 +20,23 @@ class FakeInternet:
     def __init__(self):
         self.subject = "person-1"
         self.broken = False
-        self.scope_granted = True
+        self.calendar_error = ""
 
     def request(self, method, url, **options):
         request = httpx.Request(method, url)
         if self.broken:
             return httpx.Response(400, json={"error": "invalid_grant"}, request=request)
+        if "freeBusy" in url and self.calendar_error:
+            error = {"code": 403, "errors": [{"reason": self.calendar_error}]}
+            return httpx.Response(403, json={"error": error}, request=request)
         return httpx.Response(200, json=self.answer(url, options), request=request)
 
     def answer(self, url, options):
         if "token" in url:
-            scope = "openid " + providers.Google.calendar_scope + " Calendars.ReadBasic"
             return {
                 "access_token": "access",
                 "refresh_token": "secret-refresh-token",
-                "scope": scope if self.scope_granted else "openid",
+                "scope": "openid profile",
             }
         if "userinfo" in url:
             return {"sub": self.subject, "name": f"Google {self.subject}"}
@@ -97,9 +99,19 @@ def test_callback_rejects_a_wrong_state(client):
     assert answer.status_code == 400
 
 
-def test_calendar_permission_is_required(client, internet):
-    internet.scope_granted = False
-    assert sign_in(client).status_code == 502
+@pytest.mark.parametrize("reason", ["insufficientPermissions", "accessNotConfigured"])
+def test_sign_in_fails_with_a_reason_if_the_calendar_cannot_be_read(client, internet, reason):
+    internet.calendar_error = reason
+    answer = sign_in(client)
+    assert answer.status_code == 502
+    assert reason in answer.json()["detail"]
+    assert "secret-refresh-token" not in answer.text
+    assert client.get("/me").status_code == 401
+
+
+def test_sign_in_works_whatever_the_permission_is_called(client):
+    # The fake provider never lists the calendar permission, yet the calendar can be read.
+    assert sign_in(client).status_code == 307
 
 
 def test_google_busy_times(client):

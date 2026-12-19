@@ -124,6 +124,7 @@ def callback(
         tokens = provider.exchange_code(
             code, f"{config.BASE_URL}/auth/{name}/callback", started["verifier"]
         )
+        provider.check_calendar(tokens)
         subject, display_name = provider.identity(tokens["access_token"])
     except ProviderError as problem:
         raise HTTPException(502, str(problem)) from problem

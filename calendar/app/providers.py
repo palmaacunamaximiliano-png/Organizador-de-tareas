@@ -5,7 +5,8 @@ We ask only for busy times. Titles, guests and locations are never read.
 """
 
 import os
-from datetime import UTC, datetime
+import re
+from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode
 
 import httpx
@@ -17,11 +18,27 @@ class ProviderError(Exception):
     """The provider refused or failed. Usually the person must reconnect."""
 
 
+def short_reason(response: httpx.Response) -> str:
+    """The provider's error code, such as accessNotConfigured. Never the full text."""
+    try:
+        error = response.json()["error"]
+        if isinstance(error, dict):
+            details = error.get("errors") or [{}]
+            error = details[0].get("reason") or error.get("status") or error.get("code")
+    except (ValueError, KeyError, TypeError, AttributeError, IndexError):
+        error = None
+    reason = str(error)
+    return reason if re.fullmatch(r"[A-Za-z_.]{1,60}", reason) else "unknown"
+
+
 def call(method: str, url: str, **options) -> dict:
     try:
         response = httpx.request(method, url, timeout=15, **options)
         response.raise_for_status()
         return response.json()
+    except httpx.HTTPStatusError as error:
+        status, reason = error.response.status_code, short_reason(error.response)
+        raise ProviderError(f"The calendar provider answered {status}: {reason}") from error
     except (httpx.HTTPError, ValueError) as error:
         # The details may include tokens, so they are not passed on.
         raise ProviderError("The calendar provider request failed") from error
@@ -82,12 +99,21 @@ class Provider:
                 "code_verifier": verifier,
             },
         )
-        # People can untick the calendar permission on the consent screen.
-        if self.calendar_scope.lower() not in tokens.get("scope", "").lower():
-            raise ProviderError("Calendar permission was not granted")
         if "refresh_token" not in tokens:
             raise ProviderError("No refresh token was returned")
         return tokens
+
+    def check_calendar(self, tokens: dict) -> None:
+        """Read the next hour for real. People can untick the calendar permission,
+        and the project may not have the calendar API enabled."""
+        now = datetime.now(UTC)
+        try:
+            self.busy(tokens["access_token"], now, now + timedelta(hours=1))
+        except ProviderError as error:
+            granted = tokens.get("scope") or "none listed"
+            raise ProviderError(
+                f"Could not read the calendar. {error}. Permissions granted: {granted}"
+            ) from error
 
     def refresh(self, refresh_token: str) -> dict:
         return call(
