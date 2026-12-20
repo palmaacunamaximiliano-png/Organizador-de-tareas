@@ -206,6 +206,7 @@ let shifts = [];      // all my shifts
 let week = 0;         // which week is shown: 0 starts today
 let selected = 0;     // which of its seven days is shown
 let team = null;      // everyone's times for that week
+let loadedAt = null;  // when we last asked the server
 let weeks = new Map();  // weeks already asked for, so going back is instant
 let editing = null;   // the shift being edited, or null when adding
 
@@ -510,8 +511,23 @@ async function load() {
   if (!me) return;
   showAccount();
   shifts = await api("GET", "/shifts");
+  loadedAt = new Date();
   await showScreen();
 }
+
+// A page left open must not show an old week. On a new day, go back to today.
+// On returning to the page after five minutes, ask for the latest times.
+function refreshIfOld(returning) {
+  if (!me || !loadedAt || document.hidden || document.querySelector("dialog[open]")) return;
+  const now = new Date(), newDay = dateValue(now) !== dateValue(loadedAt);
+  if (!newDay && !(returning && now - loadedAt > 5 * 60000)) return;
+  if (newDay) week = selected = 0;
+  weeks = new Map();
+  run(load)();
+}
+
+document.addEventListener("visibilitychange", () => refreshIfOld(true));
+setInterval(() => refreshIfOld(false), 60000);
 
 document.querySelectorAll("[data-connect]").forEach(button => { button.onclick = () => connect(button.dataset.connect); });
 document.querySelectorAll("[data-close]").forEach(button => { button.onclick = () => button.closest("dialog").close(); });
