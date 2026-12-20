@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
-from pydantic import AwareDatetime, BaseModel
+from pydantic import AwareDatetime, BaseModel, Field
 from starlette.middleware.sessions import SessionMiddleware
 
 from app import config
@@ -251,6 +251,32 @@ def add_shift(body: Shift, user: User, db: Db) -> dict:
         (user["id"], starts_at, ends_at),
     ).fetchone()["id"]
     return {"id": shift_id, "starts_at": starts_at, "ends_at": ends_at}
+
+
+class ShiftEdit(Shift):
+    id: int
+
+
+class ShiftChanges(BaseModel):
+    add: list[Shift] = Field(default=[], max_length=100)
+    edit: list[ShiftEdit] = Field(default=[], max_length=100)
+    delete: list[int] = Field(default=[], max_length=100)
+
+
+@app.post("/shifts/batch", status_code=204)
+def change_shifts(body: ShiftChanges, user: User, db: Db) -> None:
+    """Many changes at once, for shifts that repeat. If one fails, none is saved."""
+    for shift in body.add:
+        values = (user["id"], *shift_times(shift))
+        exists = db.execute(
+            "SELECT id FROM shifts WHERE user_id = ? AND starts_at = ? AND ends_at = ?", values
+        ).fetchone()
+        if not exists:
+            db.execute("INSERT INTO shifts (user_id, starts_at, ends_at) VALUES (?, ?, ?)", values)
+    for shift in body.edit:
+        edit_shift(shift.id, shift, user, db)
+    for shift_id in body.delete:
+        delete_shift(shift_id, user, db)
 
 
 @app.put("/shifts/{shift_id}")

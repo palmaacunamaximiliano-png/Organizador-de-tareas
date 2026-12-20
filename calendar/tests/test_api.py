@@ -219,6 +219,34 @@ def test_editing_a_shift_replaces_its_times(client):
     assert client.get("/shifts").json() == [{"id": shift_id, **new}]
 
 
+def test_many_shifts_can_change_at_once(client):
+    sign_in(client)
+
+    def shift(day, hour):
+        start = f"2026-12-{day}T{hour}:00:00Z"
+        return {"starts_at": start, "ends_at": start.replace(":00:00Z", ":30:00Z")}
+
+    add = [shift(21, 10), shift(22, 10), shift(23, 10), shift(21, 10)]
+    assert client.post("/shifts/batch", json={"add": add}).status_code == 204
+    first, second, third = client.get("/shifts").json()  # the repeated one is added once
+
+    changes = {"edit": [{"id": first["id"], **shift(21, 15)}], "delete": [third["id"]]}
+    assert client.post("/shifts/batch", json=changes).status_code == 204
+    assert client.get("/shifts").json() == [{"id": first["id"], **shift(21, 15)}, second]
+
+
+def test_if_one_change_fails_none_is_saved(client, internet):
+    sign_in(client)
+    good = {"starts_at": "2026-12-21T10:00:00Z", "ends_at": "2026-12-21T11:00:00Z"}
+    other = client.post("/shifts", json=good).json()["id"]
+    client.post("/auth/logout")
+    internet.subject = "person-2"
+    sign_in(client)
+    assert client.post("/shifts/batch", json={"add": [good], "delete": [other]}).status_code == 404
+    assert client.get("/shifts").json() == []
+    assert query("SELECT COUNT(*) AS total FROM shifts")["total"] == 1
+
+
 def test_shift_must_end_after_it_starts(client):
     sign_in(client)
     shift = {"starts_at": "2026-12-21T15:00:00Z", "ends_at": "2026-12-21T11:00:00Z"}

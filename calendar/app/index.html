@@ -41,7 +41,16 @@
   #account-open:hover { background: var(--bordo-deep); }
   .top :focus-visible { outline-color: #fff; }
 
-  .answer { padding-block: 1rem 1.5rem; min-height: 8.75rem; }
+  .tabs { display: flex; gap: 1.5rem; }
+  .tabs a { padding-block: .5rem; border-bottom: 3px solid transparent; color: #fff; font-weight: 600; text-decoration: none; }
+  .tabs a:hover { border-color: #ffffff80; }
+  .tabs [aria-current] { border-color: #fff; }
+  .pager { display: flex; align-items: center; justify-content: space-between; padding-block: .75rem; }
+  .pager button { width: 2.75rem; padding: 0; border: 0; background: none; color: #fff; font-size: 1.75rem; font-weight: 400; line-height: 1; }
+  .pager button:hover:enabled { background: var(--bordo-deep); }
+  .pager button:disabled { opacity: .35; }
+
+  .answer { padding-block: .25rem 1.5rem; min-height: 8.75rem; }
   .answer .times { margin-top: .25rem; font-size: clamp(1.75rem, 8vw, 2.75rem); font-weight: 600; line-height: 1.2; letter-spacing: -.02em; }
   .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: .25rem; }
   .days button { display: grid; justify-items: center; padding: .5rem 0 .625rem; border: 0; border-radius: .375rem .375rem 0 0; background: none; color: #fff; font-weight: 400; font-size: .875rem; line-height: 1.3; }
@@ -60,10 +69,10 @@
   .list li { display: flex; justify-content: space-between; gap: 1rem; padding-block: .625rem; }
   .list strong { flex: none; max-width: 50%; }
   .list li span { color: var(--soft); text-align: right; }
-  #shifts button { display: flex; justify-content: space-between; gap: 1rem; width: 100%; padding: .625rem 0; border: 0; border-radius: 0; background: none; color: var(--ink); font-weight: 400; text-align: left; }
-  #shifts li:has(button) { padding: 0; }
-  #shifts button span { color: var(--bordo); text-decoration: underline; text-underline-offset: .2em; }
-  #shifts button:hover { color: var(--bordo); text-decoration: underline; text-underline-offset: .2em; }
+  #shifts { margin-top: .75rem; }
+  #shifts li { align-items: baseline; padding-block: .25rem; }
+  #shifts li div { display: grid; justify-items: end; }
+  #shifts .add { color: var(--soft); font-weight: 400; }
   summary { width: fit-content; padding-block: .625rem; color: var(--bordo); font-weight: 600; cursor: pointer; }
 
   .welcome { max-width: 26rem; margin: 0 auto; padding: 2.5rem 1.25rem; display: grid; gap: 1rem; }
@@ -74,6 +83,15 @@
   dialog::backdrop { background: #2b1219a6; }
   dialog form, dialog .stack { display: grid; gap: 1rem; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+  .check { display: flex; align-items: center; gap: .625rem; min-height: 2.75rem; }
+  .check input { flex: none; width: 1.25rem; min-height: 0; height: 1.25rem; margin: 0; accent-color: var(--bordo); }
+  #repeat-options { display: grid; gap: 1rem; }
+  fieldset { display: grid; grid-template-columns: repeat(7, 1fr); gap: .25rem; margin: 0; padding: 0; border: 0; }
+  legend { margin-bottom: .25rem; font-weight: 600; font-size: .9375rem; }
+  fieldset label { position: relative; display: grid; place-items: center; min-height: 2.75rem; border: 1px solid #a98b94; border-radius: .375rem; font-weight: 400; cursor: pointer; }
+  fieldset label:has(:checked) { border-color: var(--bordo); background: var(--bordo); color: #fff; }
+  fieldset label:has(:focus-visible) { outline: 3px solid #c4537a; outline-offset: 2px; }
+  fieldset input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
   .pair input, dialog input { min-width: 0; }
   .error { color: #9c1133; font-weight: 600; }
   .error:empty { display: none; }
@@ -84,6 +102,17 @@
     <div class="bar">
       <h1>Team availability</h1>
       <button id="account-open" hidden></button>
+    </div>
+    <div id="week" hidden>
+      <nav class="tabs" aria-label="Screens">
+        <a href="#free">Free times</a>
+        <a href="#shifts">My shifts</a>
+      </nav>
+      <div class="pager">
+        <button id="previous" aria-label="Previous week">‹</button>
+        <p id="week-name" aria-live="polite"></p>
+        <button id="next" aria-label="Next week">›</button>
+      </div>
     </div>
     <div id="summary" hidden>
       <div class="answer" aria-live="polite">
@@ -114,20 +143,14 @@
 
 <main id="signed-in" class="wrap" hidden>
   <div id="notices"></div>
-  <section>
-    <div class="row">
-      <h2>My shifts</h2>
-      <button class="plain" id="add">Add shift</button>
-    </div>
-    <ul class="list" id="shifts"></ul>
-    <button class="plain soft" id="more" hidden>Show all</button>
+  <section id="free-view">
+    <h2 id="team-title"></h2>
+    <ul class="list" id="team"></ul>
+    <p class="soft">Free times leave out each person's night, from 10 PM to 8 AM.</p>
   </section>
-  <section>
-    <details>
-      <summary id="team-title"></summary>
-      <ul class="list" id="team"></ul>
-      <p class="soft">Free times leave out each person's night, from 10 PM to 8 AM.</p>
-    </details>
+  <section id="shifts-view">
+    <button class="main" id="add">Add shift</button>
+    <ul class="list" id="shifts"></ul>
   </section>
 </main>
 
@@ -140,10 +163,16 @@
       <label>Ends <input id="to" type="time" required></label>
     </div>
     <p class="soft" id="overnight" hidden>This shift ends the next day.</p>
+    <label class="check" id="repeat-row"><input id="repeat" type="checkbox"> Repeat every week</label>
+    <div id="repeat-options" hidden>
+      <fieldset id="weekdays"><legend>On these days</legend></fieldset>
+      <label>Until <input id="until" type="date"></label>
+    </div>
+    <label class="check" id="later-row" hidden><input id="later" type="checkbox"> <span id="later-text"></span></label>
     <p class="error" id="shift-error" role="alert"></p>
     <div class="row">
       <button class="main" id="save"></button>
-      <button type="button" class="plain" id="delete">Delete shift</button>
+      <button type="button" class="plain" id="delete">Delete</button>
       <button type="button" class="plain" data-close>Cancel</button>
     </div>
   </form>
@@ -168,9 +197,14 @@ const $ = id => document.getElementById(id);
 const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const cityOf = zone => zone.split("/").pop().replaceAll("_", " ");
 
-let team = null;      // the last answer from /availability
-let selected = 0;     // which of the seven days is shown
-let showAll = false;  // whether every shift is listed
+const WEEKS = 10;     // how far ahead people can plan
+
+let me = null;        // who is signed in
+let shifts = [];      // all my shifts
+let week = 0;         // which week is shown: 0 starts today
+let selected = 0;     // which of its seven days is shown
+let team = null;      // everyone's times for that week
+let weeks = new Map();  // weeks already asked for, so going back is instant
 let editing = null;   // the shift being edited, or null when adding
 
 // ---------- Small helpers ----------
@@ -227,6 +261,8 @@ function inside(blocks, from, to) {
     .filter(block => block.end > block.start);
 }
 
+const weekDay = offset => dayStart(week * 7 + offset);
+
 function rangeText({ start, end }) {
   const midnight = end.getHours() + end.getMinutes() === 0;
   return `${clock.format(start)} to ${midnight ? "midnight" : clock.format(end)}`;
@@ -234,19 +270,20 @@ function rangeText({ start, end }) {
 
 // Common times still ahead of us that last at least half an hour.
 function commonTimes(offset) {
-  const from = Math.max(dayStart(offset), new Date());
-  return inside(team.common_slots, from, dayStart(offset + 1)).filter(slot => slot.end - slot.start >= 30 * 60000);
+  if (!team) return [];
+  const from = Math.max(weekDay(offset), new Date());
+  return inside(team.common_slots, from, weekDay(offset + 1)).filter(slot => slot.end - slot.start >= 30 * 60000);
 }
 
 // ---------- The selected day ----------
 
 function showDays() {
   $("days").replaceChildren(...Array.from({ length: 7 }, (_, offset) => {
-    const date = dayStart(offset), isFree = commonTimes(offset).length > 0;
+    const date = weekDay(offset), isFree = commonTimes(offset).length > 0;
     const button = make("button", isFree ? "free" : "");
     button.append(formatter({ weekday: "short" }).format(date), make("strong", "", String(date.getDate())), make("i"));
     button.ariaPressed = String(offset === selected);
-    button.ariaLabel = `${longDay.format(date)}, ${isFree ? "everyone has free time" : "no common time"}`;
+    button.ariaLabel = `${longDay.format(date)}, ${!team ? "checking" : isFree ? "everyone has free time" : "no common time"}`;
     button.onclick = () => { selected = offset; showDay(); $("days").children[offset].focus(); };
     return button;
   }));
@@ -254,19 +291,64 @@ function showDays() {
 
 function showDay() {
   showDays();
-  const from = dayStart(selected), to = dayStart(selected + 1), slots = commonTimes(selected);
+  const from = weekDay(selected), to = weekDay(selected + 1), slots = commonTimes(selected);
+  $("team-title").textContent = `The team on ${shortDay.format(from)}`;
+  if (!team) {
+    $("answer-label").textContent = "Checking everyone's calendar";
+    $("answer-times").replaceChildren();
+    $("team").replaceChildren();
+    return;
+  }
   const unsure = team.unknown_members.length > 0;
   $("answer-label").textContent = slots.length ? (unsure ? "Everyone we can check is free" : "Everyone is free") : longDay.format(from);
   $("answer-times").replaceChildren(...(slots.length
     ? slots.map(slot => make("p", "", rangeText(slot)))
     : [make("p", "", "No time works for everyone")]));
-  $("team-title").textContent = `See the team on ${shortDay.format(from)}`;
   $("team").replaceChildren(...team.members.map(member => {
     const item = make("li"), busy = inside(member.busy, from, to);
     const text = member.status !== "ok" ? "Calendar not connected" : busy.length ? `Busy ${busy.map(rangeText).join(", ")}` : "Nothing scheduled";
     item.append(make("strong", "", member.name), make("span", "", text));
     return item;
   }));
+}
+
+// Show the week's free times, asking the server only if we don't have them yet.
+async function loadTeam() {
+  const asked = week;
+  team = weeks.get(week) ?? null;
+  showDay();
+  if (!team) {
+    const start = encodeURIComponent(weekDay(0).toISOString());
+    const answer = await api("GET", `/availability?days=8&start=${start}`);
+    weeks.set(asked, answer);
+    if (asked !== week) return;  // the person has moved to another week
+    team = answer;
+    showDay();
+  }
+  showNotices();
+}
+
+// ---------- Screens ----------
+
+const showScreen = run(async () => {
+  const onShifts = location.hash === "#shifts";
+  document.querySelectorAll(".tabs a").forEach(link => {
+    link.ariaCurrent = link.hash === (onShifts ? "#shifts" : "#free") ? "page" : null;
+  });
+  $("summary").hidden = $("free-view").hidden = onShifts;
+  $("shifts-view").hidden = !onShifts;
+  $("week-name").textContent = formatter({ month: "short", day: "numeric" }).formatRange(weekDay(0), weekDay(6));
+  $("previous").disabled = week === 0;
+  $("next").disabled = week === WEEKS - 1;
+  showNotices();
+  if (onShifts) showShifts();
+  else await loadTeam();
+});
+
+function moveWeek(step) {
+  week += step;
+  selected = 0;
+  showScreen();
 }
 
 // ---------- Notices ----------
@@ -278,42 +360,56 @@ function notice(text, buttonText, action) {
   return box;
 }
 
-function showNotices(me) {
-  const notices = [], mine = team.members.find(member => member.id === me.id);
+function showNotices() {
+  const members = team?.members ?? [];
+  const notices = [], mine = members.find(member => member.id === me.id);
   if (me.timezone !== deviceZone) {
     notices.push(notice(`Your time zone is set to ${cityOf(me.timezone)}.`, `Use ${cityOf(deviceZone)}`, setZone));
   }
   if (mine?.status === "reconnect_needed") {
     notices.push(notice("We can't read your calendar. Sign in again so the team sees the right times.", "Reconnect calendar", () => connect(me.connections[0])));
   }
-  const others = team.members.filter(member => member.status !== "ok" && member.id !== me.id).map(member => member.name);
+  const others = members.filter(member => member.status !== "ok" && member.id !== me.id).map(member => member.name);
   if (others.length) notices.push(notice(`Free times may be wrong for ${others.join(", ")}. They need to reconnect their calendar.`));
   $("notices").replaceChildren(...notices);
 }
 
 // ---------- Shifts ----------
 
-function showShifts(shifts) {
-  const upcoming = shifts.filter(shift => new Date(shift.ends_at) > new Date());
-  $("shifts").replaceChildren(...(showAll ? upcoming : upcoming.slice(0, 3)).map(shift => {
-    const item = make("li"), button = make("button");
-    const block = { start: new Date(shift.starts_at), end: new Date(shift.ends_at) };
-    button.append(make("strong", "", shortDay.format(block.start)), make("span", "", rangeText(block)));
-    button.ariaLabel = `Edit shift, ${shortDay.format(block.start)}, ${rangeText(block)}`;
-    button.onclick = () => openShift(shift);
-    item.append(button);
+function showShifts() {
+  $("shifts").replaceChildren(...Array.from({ length: 7 }, (_, offset) => {
+    const date = weekDay(offset), item = make("li"), list = make("div");
+    const mine = shifts.filter(shift => dateValue(new Date(shift.starts_at)) === dateValue(date));
+    list.append(...mine.map(shift => {
+      const text = rangeText({ start: new Date(shift.starts_at), end: new Date(shift.ends_at) });
+      const button = make("button", "plain", text);
+      button.ariaLabel = `Edit shift, ${shortDay.format(date)}, ${text}`;
+      button.onclick = () => openShift(shift);
+      return button;
+    }));
+    if (!mine.length) {
+      const button = make("button", "plain add", "Add");
+      button.ariaLabel = `Add shift on ${shortDay.format(date)}`;
+      button.onclick = () => openShift(null, date);
+      list.append(button);
+    }
+    item.append(make("strong", "", shortDay.format(date)), list);
     return item;
   }));
-  $("more").hidden = showAll || upcoming.length <= 3;
-  $("more").onclick = () => { showAll = true; showShifts(shifts); };
-  if (!upcoming.length) $("shifts").append(make("li", "soft", "Add the hours you work."));
 }
 
-function openShift(shift) {
+// The same shift in later weeks: same weekday, same hours.
+function laterOnes(shift) {
+  const key = item => [item.starts_at, item.ends_at].map(text => timeValue(new Date(text))).join() + new Date(item.starts_at).getDay();
+  return shifts.filter(item => item.starts_at > shift.starts_at && key(item) === key(shift));
+}
+
+function openShift(shift, date = weekDay(0)) {
   editing = shift;
   $("shift-form").reset();
   $("shift-error").textContent = "";
-  $("date").value = dateValue(shift ? new Date(shift.starts_at) : dayStart(selected));
+  $("date").value = dateValue(shift ? new Date(shift.starts_at) : date);
+  $("until").value = $("until").max = dateValue(dayStart(WEEKS * 7 - 1));
   if (shift) {
     $("from").value = timeValue(new Date(shift.starts_at));
     $("to").value = timeValue(new Date(shift.ends_at));
@@ -321,6 +417,11 @@ function openShift(shift) {
   $("shift-title").textContent = shift ? "Edit shift" : "Add shift";
   $("save").textContent = shift ? "Save changes" : "Add shift";
   $("delete").hidden = !shift;
+  $("repeat-row").hidden = !!shift;
+  const later = shift ? laterOnes(shift).length : 0;
+  $("later-row").hidden = !later;
+  $("later-text").textContent = `Also change or delete the same shift in later weeks (${later})`;
+  checkRepeat();
   checkOvernight();
   $("shift-dialog").showModal();
 }
@@ -328,29 +429,62 @@ function openShift(shift) {
 const isOvernight = () => $("from").value && $("to").value && $("to").value < $("from").value;
 function checkOvernight() { $("overnight").hidden = !isOvernight(); }
 
+function checkRepeat() {
+  $("repeat-options").hidden = !$("repeat").checked;
+  $("until").required = $("repeat").checked;
+  if (!$("date").value) return;
+  const weekday = new Date(`${$("date").value}T00:00`).getDay();
+  document.querySelectorAll("#weekdays input").forEach(box => { box.checked = Number(box.value) === weekday; });
+}
+
+// The form's hours on a given date, ready to send.
+function timesOn(date) {
+  const at = (time, extraDays) => {
+    const [hours, minutes] = time.split(":").map(Number);
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate() + extraDays, hours, minutes).toISOString();
+  };
+  return { starts_at: at($("from").value, 0), ends_at: at($("to").value, isOvernight() ? 1 : 0) };
+}
+
+const plusDays = (date, days) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+
+function repeatedDates(first) {
+  const weekdays = [...document.querySelectorAll("#weekdays input:checked")].map(box => Number(box.value));
+  const last = new Date(`${$("until").value}T00:00`), dates = [];
+  for (let date = first; date <= last; date = plusDays(date, 1)) if (weekdays.includes(date.getDay())) dates.push(date);
+  if (!dates.length) throw new Error("Choose at least one day before the end date.");
+  return dates;
+}
+
+async function sendShifts(changes) {
+  await api("POST", "/shifts/batch", changes);
+  $("shift-dialog").close();
+  shifts = await api("GET", "/shifts");
+  weeks = new Map();
+  await showScreen();
+}
+
 async function saveShift() {
   if ($("from").value === $("to").value) throw new Error("Choose an end time different from the start.");
-  const start = new Date(`${$("date").value}T${$("from").value}`), end = new Date(`${$("date").value}T${$("to").value}`);
-  if (isOvernight()) end.setDate(end.getDate() + 1);
-  const times = { starts_at: start.toISOString(), ends_at: end.toISOString() };
-  await (editing ? api("PUT", `/shifts/${editing.id}`, times) : api("POST", "/shifts", times));
-  $("shift-dialog").close();
-  await load();
+  const date = new Date(`${$("date").value}T00:00`);
+  if (!editing) return sendShifts({ add: ($("repeat").checked ? repeatedDates(date) : [date]).map(timesOn) });
+  const moved = Math.round((date - new Date(`${dateValue(new Date(editing.starts_at))}T00:00`)) / 86400000);
+  const chosen = [editing, ...($("later").checked ? laterOnes(editing) : [])];
+  await sendShifts({ edit: chosen.map(shift => ({ id: shift.id, ...timesOn(plusDays(new Date(shift.starts_at), moved)) })) });
 }
 
 async function deleteShift() {
-  if (!confirm("Delete this shift?")) return;
-  await api("DELETE", `/shifts/${editing.id}`);
-  $("shift-dialog").close();
-  await load();
+  const chosen = [editing, ...($("later").checked ? laterOnes(editing) : [])];
+  if (!confirm(chosen.length > 1 ? `Delete ${chosen.length} shifts?` : "Delete this shift?")) return;
+  await sendShifts({ delete: chosen.map(shift => shift.id) });
 }
 
 // ---------- Account ----------
 
 const connect = provider => { location.href = `/auth/${provider}/login`; };
-const setZone = run(async () => { await api("PATCH", "/me", { timezone: deviceZone }); $("account").close(); await load(); });
+const setZone = run(async () => { await api("PATCH", "/me", { timezone: deviceZone }); $("account").close(); weeks = new Map(); await load(); });
 
-function showAccount(me) {
+function showAccount() {
   $("account-open").textContent = [...me.name][0].toUpperCase();
   $("account-open").ariaLabel = `Account: ${me.name}`;
   $("name").textContent = me.name;
@@ -368,22 +502,13 @@ async function load() {
   const health = await api("GET", "/health");
   $("demo").hidden = !health.demo;
   document.querySelectorAll("[data-connect]").forEach(button => { button.hidden = !health.providers[button.dataset.connect]; });
-  let me = null;
   try { me = await api("GET", "/me"); } catch (error) { if (error.status !== 401) throw error; }
   $("signed-out").hidden = !!me;
-  $("account-open").hidden = !me;
-  if (!me) { $("summary").hidden = $("signed-in").hidden = true; return; }
-
-  showAccount(me);
-  $("summary").hidden = false;
-  if (!team) $("answer-label").textContent = "Checking everyone's calendar";
-  const start = encodeURIComponent(dayStart(0).toISOString());
-  const [shifts, answer] = await Promise.all([api("GET", "/shifts"), api("GET", `/availability?days=8&start=${start}`)]);
-  team = answer;
-  showNotices(me);
-  showShifts(shifts);
-  showDay();
-  $("signed-in").hidden = false;
+  $("account-open").hidden = $("week").hidden = $("signed-in").hidden = !me;
+  if (!me) return;
+  showAccount();
+  shifts = await api("GET", "/shifts");
+  await showScreen();
 }
 
 document.querySelectorAll("[data-connect]").forEach(button => { button.onclick = () => connect(button.dataset.connect); });
@@ -398,6 +523,18 @@ $("logout").onclick = run(async () => { await api("POST", "/auth/logout"); locat
 $("account-open").onclick = () => $("account").showModal();
 $("zone").onclick = setZone;
 $("add").onclick = () => openShift(null);
+$("previous").onclick = () => moveWeek(-1);
+$("next").onclick = () => moveWeek(1);
+window.onhashchange = () => { if (me) showScreen(); };
+["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].forEach((name, value) => {
+  const label = make("label", "", name), box = make("input");
+  box.type = "checkbox";
+  box.value = value;
+  box.ariaLabel = formatter({ weekday: "long" }).format(new Date(2026, 0, 4 + value));
+  label.append(box);
+  $("weekdays").append(label);
+});
+$("repeat").onchange = $("date").onchange = checkRepeat;
 $("from").oninput = $("to").oninput = checkOvernight;
 $("shift-form").onsubmit = run(saveShift, "shift-error");
 $("delete").onclick = run(deleteShift, "shift-error");
