@@ -2,12 +2,14 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#34506f">
+<meta name="theme-color" content="#6b0f2a">
 <title>Team availability</title>
 <style>
   :root {
     color-scheme: light;
-    --blue: #34506f;
+    --bordo: #6b0f2a;        /* header */
+    --bordo-deep: #4d0a1e;
+    --blue: #34506f;         /* buttons and links */
     --blue-deep: #263c55;
     --pale: #e8edf3;
     --ink: #1b2530;
@@ -34,11 +36,11 @@
   label input { margin-top: .25rem; font-weight: 400; font-size: 1rem; }
   :focus-visible { outline: 3px solid #5f93c9; outline-offset: 2px; }
 
-  .top { background: var(--blue); color: #fff; }
+  .top { background: var(--bordo); color: #fff; }
   .bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.75rem; }
   .bar h1 { font-size: 1.0625rem; font-weight: 600; }
   #account-open { width: 2.75rem; padding: 0; border-color: #ffffff80; border-radius: 50%; background: none; color: #fff; }
-  #account-open:hover { background: var(--blue-deep); }
+  #account-open:hover { background: var(--bordo-deep); }
   .top :focus-visible { outline-color: #fff; }
 
   .tabs { display: flex; gap: 1.5rem; }
@@ -47,18 +49,18 @@
   .tabs [aria-current] { border-color: #fff; }
   .pager { display: flex; align-items: center; justify-content: space-between; padding-block: .75rem; }
   .pager button { width: 2.75rem; padding: 0; border: 0; background: none; color: #fff; font-size: 1.75rem; font-weight: 400; line-height: 1; }
-  .pager button:hover:enabled { background: var(--blue-deep); }
+  .pager button:hover:enabled { background: var(--bordo-deep); }
   .pager button:disabled { opacity: .35; }
 
   .answer { padding-block: .25rem 1.5rem; min-height: 8.75rem; }
   .answer .times { margin-top: .25rem; font-size: clamp(1.75rem, 8vw, 2.75rem); font-weight: 600; line-height: 1.2; letter-spacing: -.02em; }
   .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: .25rem; }
   .days button { display: grid; justify-items: center; padding: .5rem 0 .625rem; border: 0; border-radius: .375rem .375rem 0 0; background: none; color: #fff; font-weight: 400; font-size: .875rem; line-height: 1.3; }
-  .days button:not([aria-pressed="true"]):hover { background: var(--blue-deep); }
+  .days button:not([aria-pressed="true"]):hover { background: var(--bordo-deep); }
   .days strong { font-size: 1.25rem; }
   .days i { width: 1.25rem; height: .1875rem; margin-top: .25rem; border-radius: 1rem; }
   .days .free i { background: currentColor; }
-  .days [aria-pressed="true"] { background: #fff; color: var(--blue); }
+  .days [aria-pressed="true"] { background: #fff; color: var(--bordo); }
 
   section { padding-block: 1.75rem .5rem; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
@@ -76,7 +78,7 @@
   summary { width: fit-content; padding-block: .625rem; color: var(--blue); font-weight: 600; cursor: pointer; }
 
   .welcome { max-width: 26rem; margin: 0 auto; padding: 2.5rem 1.25rem; display: grid; gap: 1rem; }
-  .welcome .lead { font-size: clamp(1.75rem, 8vw, 2.5rem); font-weight: 600; line-height: 1.15; letter-spacing: -.02em; color: var(--blue); }
+  .welcome .lead { font-size: clamp(1.75rem, 8vw, 2.5rem); font-weight: 600; line-height: 1.15; letter-spacing: -.02em; color: var(--bordo); }
   .welcome form { display: grid; gap: .75rem; padding-top: .5rem; }
 
   dialog { width: min(26rem, calc(100% - 2rem)); padding: 1.5rem; border: 0; border-radius: .5rem; color: var(--ink); }

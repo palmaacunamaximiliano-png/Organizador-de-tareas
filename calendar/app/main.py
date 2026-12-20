@@ -40,7 +40,7 @@ ERROR_PAGE = """<!DOCTYPE html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in problem</title>
 <body style="margin:0;font:1rem/1.5 'Avenir Next','Segoe UI',system-ui,sans-serif;color:#1b2530">
 <main style="max-width:26rem;margin:auto;padding:2.5rem 1.25rem">
-<h1 style="color:#34506f;line-height:1.2">We couldn't sign you in</h1>
+<h1 style="color:#6b0f2a;line-height:1.2">We couldn't sign you in</h1>
 <p>Try again, and tick the calendar box when Google asks.</p>
 <p><a href="/" style="display:inline-block;padding:.625rem 1.125rem;border-radius:.375rem;
 background:#34506f;color:#fff;font-weight:600;text-decoration:none">Back to sign in</a></p>
