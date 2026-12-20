@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+import html
 import secrets
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
@@ -10,7 +11,8 @@ from typing import Annotated
 from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.exception_handlers import http_exception_handler
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from pydantic import AwareDatetime, BaseModel
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -33,6 +35,27 @@ app.add_middleware(
     same_site="lax",
     https_only=config.BASE_URL.startswith("https://"),
 )
+
+ERROR_PAGE = """<!DOCTYPE html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in problem</title>
+<body style="margin:0;font:1rem/1.5 'Avenir Next','Segoe UI',system-ui,sans-serif;color:#2b1219">
+<main style="max-width:26rem;margin:auto;padding:2.5rem 1.25rem">
+<h1 style="color:#6b0f2a;line-height:1.2">We couldn't sign you in</h1>
+<p>Try again, and tick the calendar box when Google asks.</p>
+<p><a href="/" style="display:inline-block;padding:.625rem 1.125rem;border-radius:.375rem;
+background:#6b0f2a;color:#fff;font-weight:600;text-decoration:none">Back to sign in</a></p>
+<p style="color:#6f5159;overflow-wrap:anywhere">Details: {detail}</p></main></body></html>"""
+
+
+@app.exception_handler(HTTPException)
+async def show_error(request: Request, error: HTTPException):
+    """People see a page if sign in fails. Programs still get JSON."""
+    wants_page = "text/html" in request.headers.get("accept", "")
+    if wants_page and request.url.path.startswith("/auth/"):
+        page = ERROR_PAGE.replace("{detail}", html.escape(str(error.detail)))
+        return HTMLResponse(page, status_code=error.status_code)
+    return await http_exception_handler(request, error)
+
 
 Db = Annotated[Database, Depends(get_db)]
 
@@ -296,6 +319,7 @@ def availability(
             (member["id"], as_text(begin), as_text(end)),
         )
         busy = [(parse_utc(s["starts_at"]), parse_utc(s["ends_at"])) for s in shifts]
+        night = night_blocks(member["timezone"], begin, end)
         status = "ok"
         try:
             busy += calendar_busy(db, member["id"], begin, end)
@@ -310,9 +334,10 @@ def availability(
                 "timezone": member["timezone"],
                 "status": status,
                 "busy": show(merge(busy)),
+                "night": show(night),
             }
         )
-        everyone += busy + night_blocks(member["timezone"], begin, end)
+        everyone += busy + night
 
     return {
         "start": as_text(begin),
