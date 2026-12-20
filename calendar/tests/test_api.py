@@ -127,13 +127,6 @@ def test_people_see_a_page_when_sign_in_fails(client):
     assert "Back to sign in" in answer.text
 
 
-def test_availability_includes_each_persons_night(client):
-    sign_in(client)
-    team = client.get("/availability", params={"start": START, "days": 1}).json()
-    night = {"start": "2026-12-21T22:00:00Z", "end": "2026-12-22T08:00:00Z"}
-    assert night in team["members"][0]["night"]
-
-
 def test_sign_in_works_whatever_the_permission_is_called(client):
     # The fake provider never lists the calendar permission, yet the calendar can be read.
     assert sign_in(client).status_code == 307

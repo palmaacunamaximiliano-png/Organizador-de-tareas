@@ -319,7 +319,6 @@ def availability(
             (member["id"], as_text(begin), as_text(end)),
         )
         busy = [(parse_utc(s["starts_at"]), parse_utc(s["ends_at"])) for s in shifts]
-        night = night_blocks(member["timezone"], begin, end)
         status = "ok"
         try:
             busy += calendar_busy(db, member["id"], begin, end)
@@ -334,10 +333,9 @@ def availability(
                 "timezone": member["timezone"],
                 "status": status,
                 "busy": show(merge(busy)),
-                "night": show(night),
             }
         )
-        everyone += busy + night
+        everyone += busy + night_blocks(member["timezone"], begin, end)
 
     return {
         "start": as_text(begin),

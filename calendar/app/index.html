@@ -10,10 +10,8 @@
     --bordo: #6b0f2a;
     --bordo-deep: #4d0a1e;
     --rose: #f7e6eb;
-    --line: #e6d3d9;
     --ink: #2b1219;
     --soft: #6f5159;
-    --night: #efeced;
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -30,7 +28,7 @@
   button:disabled { opacity: .55; cursor: default; }
   button.main { background: var(--bordo); color: #fff; }
   button.main:hover { background: var(--bordo-deep); }
-  button.plain { border-color: transparent; background: none; padding-inline: .5rem; text-decoration: underline; text-underline-offset: .2em; }
+  button.plain { border-color: transparent; background: none; padding-inline: 0; text-decoration: underline; text-underline-offset: .2em; }
   input { width: 100%; min-height: 2.75rem; padding: .5rem .75rem; border: 1px solid #a98b94; border-radius: .375rem; background: #fff; color: var(--ink); }
   label { display: block; font-weight: 600; font-size: .9375rem; }
   label input { margin-top: .25rem; font-weight: 400; font-size: 1rem; }
@@ -39,11 +37,11 @@
   .top { background: var(--bordo); color: #fff; }
   .bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.75rem; }
   .bar h1 { font-size: 1.0625rem; font-weight: 600; }
-  .bar button { background: none; border-color: #ffffff80; color: #fff; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .bar button:hover { background: var(--bordo-deep); }
+  #account-open { width: 2.75rem; padding: 0; border-color: #ffffff80; border-radius: 50%; background: none; color: #fff; }
+  #account-open:hover { background: var(--bordo-deep); }
   .top :focus-visible { outline-color: #fff; }
 
-  .answer { padding-block: 1.5rem 1.75rem; min-height: 10.5rem; }
+  .answer { padding-block: 1rem 1.5rem; min-height: 8.75rem; }
   .answer .times { margin-top: .25rem; font-size: clamp(1.75rem, 8vw, 2.75rem); font-weight: 600; line-height: 1.2; letter-spacing: -.02em; }
   .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: .25rem; }
   .days button { display: grid; justify-items: center; padding: .5rem 0 .625rem; border: 0; border-radius: .375rem .375rem 0 0; background: none; color: #fff; font-weight: 400; font-size: .875rem; line-height: 1.3; }
@@ -53,41 +51,24 @@
   .days .free i { background: currentColor; }
   .days [aria-pressed="true"] { background: #fff; color: var(--bordo); }
 
-  section { padding-block: 1.75rem; }
-  section + section { border-top: 1px solid var(--line); }
+  section { padding-block: 1.75rem .5rem; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
-  .notice { margin-top: 1.25rem; padding: .875rem 1rem; border-left: .25rem solid var(--bordo); background: var(--rose); }
-  .notice button { margin-top: .5rem; }
+  .notice { padding-top: 1.25rem; }
+  .notice button { min-height: 0; padding: 0; }
 
-  /* One shared picture of the day: the free window crosses every person's line. */
-  .chart { position: relative; margin-top: 1rem; padding-top: 1.75rem; }
-  .hours { position: absolute; inset: 0 0 auto; height: 1.5rem; font-size: .8125rem; color: var(--soft); }
-  .hours span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
-  .hours span:first-child { transform: none; }
-  .hours span:last-child { transform: translateX(-100%); }
-  .window { position: absolute; top: 1.75rem; bottom: 0; background: var(--rose); }
-  .person { position: relative; padding-block: .625rem; }
-  .person p { display: flex; justify-content: space-between; gap: .75rem; padding-inline: .375rem; font-size: .9375rem; }
-  .person p strong { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
-  .person p span { color: var(--soft); text-align: right; }
-  .track { position: relative; height: 1.25rem; margin-top: .25rem; border-block: 1px solid var(--line); overflow: hidden; }
-  .track i { position: absolute; inset-block: 0; }
-  .track .night { background: repeating-linear-gradient(135deg, #cfc6c9 0 1px, var(--night) 1px 5px); }
-  .track .free { border-inline: 2px solid var(--bordo); }
-  .track .busy { background: var(--bordo); min-width: 2px; }
-  .key { display: flex; flex-wrap: wrap; gap: .375rem 1.25rem; margin-top: 1rem; font-size: .875rem; color: var(--soft); }
-  .key span::before { content: ""; display: inline-block; width: 1rem; height: .75rem; margin-right: .4rem; vertical-align: -1px; background: var(--bordo); }
-  .key .k-night::before { background: repeating-linear-gradient(135deg, #cfc6c9 0 1px, var(--night) 1px 5px); }
-  .key .k-free::before { background: var(--rose); border-inline: 2px solid var(--bordo); }
-
-  #shifts { margin-top: .75rem; }
-  #shifts li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding-block: .5rem; }
-  #shifts li + li { border-top: 1px solid var(--line); }
-  #shifts strong { display: block; font-weight: 600; }
+  .list { margin-top: .5rem; }
+  .list li { display: flex; justify-content: space-between; gap: 1rem; padding-block: .625rem; }
+  .list strong { flex: none; max-width: 50%; }
+  .list li span { color: var(--soft); text-align: right; }
+  #shifts button { display: flex; justify-content: space-between; gap: 1rem; width: 100%; padding: .625rem 0; border: 0; border-radius: 0; background: none; color: var(--ink); font-weight: 400; text-align: left; }
+  #shifts li:has(button) { padding: 0; }
+  #shifts button span { color: var(--bordo); text-decoration: underline; text-underline-offset: .2em; }
+  #shifts button:hover { color: var(--bordo); text-decoration: underline; text-underline-offset: .2em; }
+  summary { width: fit-content; padding-block: .625rem; color: var(--bordo); font-weight: 600; cursor: pointer; }
 
   .welcome { max-width: 26rem; margin: 0 auto; padding: 2.5rem 1.25rem; display: grid; gap: 1rem; }
   .welcome .lead { font-size: clamp(1.75rem, 8vw, 2.5rem); font-weight: 600; line-height: 1.15; letter-spacing: -.02em; color: var(--bordo); }
-  .welcome form { display: grid; gap: .75rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+  .welcome form { display: grid; gap: .75rem; padding-top: .5rem; }
 
   dialog { width: min(26rem, calc(100% - 2rem)); padding: 1.5rem; border: 0; border-radius: .5rem; color: var(--ink); }
   dialog::backdrop { background: #2b1219a6; }
@@ -118,29 +99,35 @@
 
 <main id="signed-out" class="welcome" hidden>
   <p class="lead">Find a time that works for everyone.</p>
-  <p id="welcome-text">Sign in with your calendar. The team sees only when you are busy, never your event titles.</p>
+  <p id="welcome-text">Your team sees only when you are busy.</p>
   <button class="main" data-connect="google">Sign in with Google</button>
   <button class="main" data-connect="microsoft">Sign in with Outlook</button>
-  <form id="join">
-    <label>First time here? Enter your invite code <input id="code" autocomplete="off" required></label>
-    <button>Use code</button>
-  </form>
+  <details id="first-time">
+    <summary>First time here?</summary>
+    <form id="join">
+      <label>Invite code <input id="code" autocomplete="off" required></label>
+      <button>Use code</button>
+    </form>
+  </details>
   <button id="demo" class="plain" hidden>Try the demo team</button>
 </main>
 
 <main id="signed-in" class="wrap" hidden>
   <div id="notices"></div>
   <section>
-    <h2 id="day-title"></h2>
-    <div class="chart" id="chart"></div>
-    <div class="key"><span>Busy</span><span class="k-night">Night</span><span class="k-free">Everyone is free</span></div>
-  </section>
-  <section>
     <div class="row">
       <h2>My shifts</h2>
-      <button class="main" id="add">Add shift</button>
+      <button class="plain" id="add">Add shift</button>
     </div>
-    <ul id="shifts"></ul>
+    <ul class="list" id="shifts"></ul>
+    <button class="plain soft" id="more" hidden>Show all</button>
+  </section>
+  <section>
+    <details>
+      <summary id="team-title"></summary>
+      <ul class="list" id="team"></ul>
+      <p class="soft">Free times leave out each person's night, from 10 PM to 8 AM.</p>
+    </details>
   </section>
 </main>
 
@@ -183,6 +170,7 @@ const cityOf = zone => zone.split("/").pop().replaceAll("_", " ");
 
 let team = null;      // the last answer from /availability
 let selected = 0;     // which of the seven days is shown
+let showAll = false;  // whether every shift is listed
 let editing = null;   // the shift being edited, or null when adding
 
 // ---------- Small helpers ----------
@@ -220,7 +208,7 @@ const run = (action, place = "message") => async event => {
 // ---------- Dates, always in this device's time zone ----------
 
 const formatter = options => new Intl.DateTimeFormat("en", options);
-const clock = formatter({ hour: "numeric", minute: "2-digit" });
+const clock = { format: date => formatter({ hour: "numeric", minute: date.getMinutes() ? "2-digit" : undefined }).format(date) };
 const longDay = formatter({ weekday: "long", month: "long", day: "numeric" });
 const shortDay = formatter({ weekday: "short", month: "short", day: "numeric" });
 const two = number => String(number).padStart(2, "0");
@@ -267,45 +255,24 @@ function showDays() {
 function showDay() {
   showDays();
   const from = dayStart(selected), to = dayStart(selected + 1), slots = commonTimes(selected);
-  const percent = date => (date - from) / (to - from) * 100;
-  const place = (element, block) => {
-    element.style.left = `${percent(block.start)}%`;
-    element.style.width = `${percent(block.end) - percent(block.start)}%`;
-    return element;
-  };
-
   const unsure = team.unknown_members.length > 0;
   $("answer-label").textContent = slots.length ? (unsure ? "Everyone we can check is free" : "Everyone is free") : longDay.format(from);
   $("answer-times").replaceChildren(...(slots.length
     ? slots.map(slot => make("p", "", rangeText(slot)))
     : [make("p", "", "No time works for everyone")]));
-  $("day-title").textContent = selected === 0 ? "Today" : longDay.format(from);
-
-  const hours = make("div", "hours");
-  hours.ariaHidden = "true";
-  ["12 AM", "6 AM", "Noon", "6 PM", "12 AM"].forEach((text, index) => {
-    const mark = make("span", "", text);
-    mark.style.left = `${index * 25}%`;
-    hours.append(mark);
-  });
-  const people = team.members.map(member => {
-    const person = make("div", "person"), title = make("p"), track = make("div", "track");
-    const busy = inside(member.busy, from, to);
+  $("team-title").textContent = `See the team on ${shortDay.format(from)}`;
+  $("team").replaceChildren(...team.members.map(member => {
+    const item = make("li"), busy = inside(member.busy, from, to);
     const text = member.status !== "ok" ? "Calendar not connected" : busy.length ? `Busy ${busy.map(rangeText).join(", ")}` : "Nothing scheduled";
-    title.append(make("strong", "", member.name), make("span", "", text));
-    track.append(...inside(member.night, from, to).map(block => place(make("i", "night"), block)));
-    track.append(...slots.map(slot => place(make("i", "free"), slot)));
-    track.append(...busy.map(block => place(make("i", "busy"), block)));
-    person.append(title, track);
-    return person;
-  });
-  $("chart").replaceChildren(hours, ...slots.map(slot => place(make("div", "window"), slot)), ...people);
+    item.append(make("strong", "", member.name), make("span", "", text));
+    return item;
+  }));
 }
 
 // ---------- Notices ----------
 
 function notice(text, buttonText, action) {
-  const box = make("div", "notice"), button = make("button", "", buttonText);
+  const box = make("div", "notice"), button = make("button", "plain", buttonText);
   box.append(make("p", "", text));
   if (action) { button.onclick = action; box.append(button); }
   return box;
@@ -314,7 +281,7 @@ function notice(text, buttonText, action) {
 function showNotices(me) {
   const notices = [], mine = team.members.find(member => member.id === me.id);
   if (me.timezone !== deviceZone) {
-    notices.push(notice(`Your time zone is set to ${cityOf(me.timezone)}. The team's free times depend on it.`, `Use ${cityOf(deviceZone)}`, setZone));
+    notices.push(notice(`Your time zone is set to ${cityOf(me.timezone)}.`, `Use ${cityOf(deviceZone)}`, setZone));
   }
   if (mine?.status === "reconnect_needed") {
     notices.push(notice("We can't read your calendar. Sign in again so the team sees the right times.", "Reconnect calendar", () => connect(me.connections[0])));
@@ -328,16 +295,18 @@ function showNotices(me) {
 
 function showShifts(shifts) {
   const upcoming = shifts.filter(shift => new Date(shift.ends_at) > new Date());
-  $("shifts").replaceChildren(...upcoming.map(shift => {
-    const item = make("li"), text = make("div"), edit = make("button", "", "Edit");
+  $("shifts").replaceChildren(...(showAll ? upcoming : upcoming.slice(0, 3)).map(shift => {
+    const item = make("li"), button = make("button");
     const block = { start: new Date(shift.starts_at), end: new Date(shift.ends_at) };
-    text.append(make("strong", "", shortDay.format(block.start)), rangeText(block));
-    edit.ariaLabel = `Edit ${shortDay.format(block.start)}, ${rangeText(block)}`;
-    edit.onclick = () => openShift(shift);
-    item.append(text, edit);
+    button.append(make("strong", "", shortDay.format(block.start)), make("span", "", rangeText(block)));
+    button.ariaLabel = `Edit shift, ${shortDay.format(block.start)}, ${rangeText(block)}`;
+    button.onclick = () => openShift(shift);
+    item.append(button);
     return item;
   }));
-  if (!upcoming.length) $("shifts").append(make("li", "soft", "Add the hours you work, so nobody plans a meeting then."));
+  $("more").hidden = showAll || upcoming.length <= 3;
+  $("more").onclick = () => { showAll = true; showShifts(shifts); };
+  if (!upcoming.length) $("shifts").append(make("li", "soft", "Add the hours you work."));
 }
 
 function openShift(shift) {
@@ -382,7 +351,7 @@ const connect = provider => { location.href = `/auth/${provider}/login`; };
 const setZone = run(async () => { await api("PATCH", "/me", { timezone: deviceZone }); $("account").close(); await load(); });
 
 function showAccount(me) {
-  $("account-open").textContent = me.name;
+  $("account-open").textContent = [...me.name][0].toUpperCase();
   $("account-open").ariaLabel = `Account: ${me.name}`;
   $("name").textContent = me.name;
   $("details").textContent = `Time zone: ${cityOf(me.timezone)}`;
@@ -421,7 +390,7 @@ document.querySelectorAll("[data-connect]").forEach(button => { button.onclick =
 document.querySelectorAll("[data-close]").forEach(button => { button.onclick = () => button.closest("dialog").close(); });
 $("join").onsubmit = run(async () => {
   await api("POST", "/auth/join", { code: $("code").value.trim() });
-  $("join").hidden = true;
+  $("first-time").hidden = true;
   $("welcome-text").textContent = "Code accepted. Now sign in, and tick the calendar box when asked.";
 });
 $("demo").onclick = run(async () => { await api("POST", "/demo"); await load(); });
