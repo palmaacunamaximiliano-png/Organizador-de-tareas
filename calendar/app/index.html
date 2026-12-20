@@ -2,16 +2,16 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#6b0f2a">
+<meta name="theme-color" content="#34506f">
 <title>Team availability</title>
 <style>
   :root {
     color-scheme: light;
-    --bordo: #6b0f2a;
-    --bordo-deep: #4d0a1e;
-    --rose: #f7e6eb;
-    --ink: #2b1219;
-    --soft: #6f5159;
+    --blue: #34506f;
+    --blue-deep: #263c55;
+    --pale: #e8edf3;
+    --ink: #1b2530;
+    --soft: #56626f;
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -23,22 +23,22 @@
   .soft { color: var(--soft); font-size: .9375rem; }
 
   button, input { font: inherit; }
-  button { min-height: 2.75rem; padding: .5rem 1.125rem; border: 1px solid var(--bordo); border-radius: .375rem; background: #fff; color: var(--bordo); font-weight: 600; cursor: pointer; }
-  button:hover { background: var(--rose); }
+  button { min-height: 2.75rem; padding: .5rem 1.125rem; border: 1px solid var(--blue); border-radius: .375rem; background: #fff; color: var(--blue); font-weight: 600; cursor: pointer; }
+  button:hover { background: var(--pale); }
   button:disabled { opacity: .55; cursor: default; }
-  button.main { background: var(--bordo); color: #fff; }
-  button.main:hover { background: var(--bordo-deep); }
+  button.main { background: var(--blue); color: #fff; }
+  button.main:hover { background: var(--blue-deep); }
   button.plain { border-color: transparent; background: none; padding-inline: 0; text-decoration: underline; text-underline-offset: .2em; }
-  input { width: 100%; min-height: 2.75rem; padding: .5rem .75rem; border: 1px solid #a98b94; border-radius: .375rem; background: #fff; color: var(--ink); }
+  input { width: 100%; min-height: 2.75rem; padding: .5rem .75rem; border: 1px solid #8593a3; border-radius: .375rem; background: #fff; color: var(--ink); }
   label { display: block; font-weight: 600; font-size: .9375rem; }
   label input { margin-top: .25rem; font-weight: 400; font-size: 1rem; }
-  :focus-visible { outline: 3px solid #c4537a; outline-offset: 2px; }
+  :focus-visible { outline: 3px solid #5f93c9; outline-offset: 2px; }
 
-  .top { background: var(--bordo); color: #fff; }
+  .top { background: var(--blue); color: #fff; }
   .bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.75rem; }
   .bar h1 { font-size: 1.0625rem; font-weight: 600; }
   #account-open { width: 2.75rem; padding: 0; border-color: #ffffff80; border-radius: 50%; background: none; color: #fff; }
-  #account-open:hover { background: var(--bordo-deep); }
+  #account-open:hover { background: var(--blue-deep); }
   .top :focus-visible { outline-color: #fff; }
 
   .tabs { display: flex; gap: 1.5rem; }
@@ -47,18 +47,18 @@
   .tabs [aria-current] { border-color: #fff; }
   .pager { display: flex; align-items: center; justify-content: space-between; padding-block: .75rem; }
   .pager button { width: 2.75rem; padding: 0; border: 0; background: none; color: #fff; font-size: 1.75rem; font-weight: 400; line-height: 1; }
-  .pager button:hover:enabled { background: var(--bordo-deep); }
+  .pager button:hover:enabled { background: var(--blue-deep); }
   .pager button:disabled { opacity: .35; }
 
   .answer { padding-block: .25rem 1.5rem; min-height: 8.75rem; }
   .answer .times { margin-top: .25rem; font-size: clamp(1.75rem, 8vw, 2.75rem); font-weight: 600; line-height: 1.2; letter-spacing: -.02em; }
   .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: .25rem; }
   .days button { display: grid; justify-items: center; padding: .5rem 0 .625rem; border: 0; border-radius: .375rem .375rem 0 0; background: none; color: #fff; font-weight: 400; font-size: .875rem; line-height: 1.3; }
-  .days button:not([aria-pressed="true"]):hover { background: var(--bordo-deep); }
+  .days button:not([aria-pressed="true"]):hover { background: var(--blue-deep); }
   .days strong { font-size: 1.25rem; }
   .days i { width: 1.25rem; height: .1875rem; margin-top: .25rem; border-radius: 1rem; }
   .days .free i { background: currentColor; }
-  .days [aria-pressed="true"] { background: #fff; color: var(--bordo); }
+  .days [aria-pressed="true"] { background: #fff; color: var(--blue); }
 
   section { padding-block: 1.75rem .5rem; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
@@ -73,24 +73,24 @@
   #shifts li { align-items: baseline; padding-block: .25rem; }
   #shifts li div { display: grid; justify-items: end; }
   #shifts .add { color: var(--soft); font-weight: 400; }
-  summary { width: fit-content; padding-block: .625rem; color: var(--bordo); font-weight: 600; cursor: pointer; }
+  summary { width: fit-content; padding-block: .625rem; color: var(--blue); font-weight: 600; cursor: pointer; }
 
   .welcome { max-width: 26rem; margin: 0 auto; padding: 2.5rem 1.25rem; display: grid; gap: 1rem; }
-  .welcome .lead { font-size: clamp(1.75rem, 8vw, 2.5rem); font-weight: 600; line-height: 1.15; letter-spacing: -.02em; color: var(--bordo); }
+  .welcome .lead { font-size: clamp(1.75rem, 8vw, 2.5rem); font-weight: 600; line-height: 1.15; letter-spacing: -.02em; color: var(--blue); }
   .welcome form { display: grid; gap: .75rem; padding-top: .5rem; }
 
   dialog { width: min(26rem, calc(100% - 2rem)); padding: 1.5rem; border: 0; border-radius: .5rem; color: var(--ink); }
-  dialog::backdrop { background: #2b1219a6; }
+  dialog::backdrop { background: #1b2530a6; }
   dialog form, dialog .stack { display: grid; gap: 1rem; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
   .check { display: flex; align-items: center; gap: .625rem; min-height: 2.75rem; }
-  .check input { flex: none; width: 1.25rem; min-height: 0; height: 1.25rem; margin: 0; accent-color: var(--bordo); }
+  .check input { flex: none; width: 1.25rem; min-height: 0; height: 1.25rem; margin: 0; accent-color: var(--blue); }
   #repeat-options { display: grid; gap: 1rem; }
   fieldset { display: grid; grid-template-columns: repeat(7, 1fr); gap: .25rem; margin: 0; padding: 0; border: 0; }
   legend { margin-bottom: .25rem; font-weight: 600; font-size: .9375rem; }
-  fieldset label { position: relative; display: grid; place-items: center; min-height: 2.75rem; border: 1px solid #a98b94; border-radius: .375rem; font-weight: 400; cursor: pointer; }
-  fieldset label:has(:checked) { border-color: var(--bordo); background: var(--bordo); color: #fff; }
-  fieldset label:has(:focus-visible) { outline: 3px solid #c4537a; outline-offset: 2px; }
+  fieldset label { position: relative; display: grid; place-items: center; min-height: 2.75rem; border: 1px solid #8593a3; border-radius: .375rem; font-weight: 400; cursor: pointer; }
+  fieldset label:has(:checked) { border-color: var(--blue); background: var(--blue); color: #fff; }
+  fieldset label:has(:focus-visible) { outline: 3px solid #5f93c9; outline-offset: 2px; }
   fieldset input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
   .pair input, dialog input { min-width: 0; }
   .error { color: #9c1133; font-weight: 600; }
