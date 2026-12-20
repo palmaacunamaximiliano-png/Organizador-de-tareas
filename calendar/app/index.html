@@ -35,10 +35,16 @@
     <button id="logout">Sign out</button>
   </section>
   <section>
-    <h2>Add a work shift</h2>
+    <h2 id="shift-title">Add a work shift</h2>
     <label>From <input id="from" type="datetime-local"></label>
     <label>To <input id="to" type="datetime-local"></label>
-    <button id="add">Add</button>
+    <button id="save">Add</button>
+    <button id="cancel" hidden>Cancel</button>
+  </section>
+  <section>
+    <h2>My shifts</h2>
+    <ul id="shifts"></ul>
+    <p>Google and Outlook events are changed in your own calendar, not here.</p>
   </section>
   <section><h2>Everyone can meet</h2><p id="unknown"></p><ul id="slots"></ul></section>
   <section><h2>Busy times</h2><div id="members"></div></section>
@@ -68,7 +74,10 @@ async function api(method, path, body) {
 // Runs an action and shows any error on the page.
 const run = action => async () => {
   $("message").textContent = "";
-  try { await action(); } catch (error) { $("message").textContent = error.message; }
+  try { await action(); } catch (error) {
+    $("message").textContent = error.message;
+    $("message").scrollIntoView({ block: "center" });
+  }
 };
 
 const format = new Intl.DateTimeFormat("en", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -78,6 +87,47 @@ function fill(list, blocks, empty) {
     item.textContent = block ? format.formatRange(new Date(block.start), new Date(block.end)) : empty;
     return item;
   }));
+}
+
+// The shift being edited, or null when adding a new one.
+let editing = null;
+
+// Dates as the form fields need them: 2026-12-21T10:00, in this device's time zone.
+function fieldValue(text) {
+  const date = new Date(text), two = number => String(number).padStart(2, "0");
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}T${two(date.getHours())}:${two(date.getMinutes())}`;
+}
+
+function setForm(shift) {
+  editing = shift;
+  $("from").value = shift ? fieldValue(shift.starts_at) : "";
+  $("to").value = shift ? fieldValue(shift.ends_at) : "";
+  $("shift-title").textContent = shift ? "Edit your shift" : "Add a work shift";
+  $("save").textContent = shift ? "Save changes" : "Add";
+  $("cancel").hidden = !shift;
+}
+
+function showShifts(shifts) {
+  const upcoming = shifts.filter(shift => new Date(shift.ends_at) > new Date());
+  fill($("shifts"), upcoming.map(shift => ({ start: shift.starts_at, end: shift.ends_at })), "No upcoming shifts");
+  upcoming.forEach((shift, index) => {
+    const item = $("shifts").children[index], when = item.textContent;
+    const edit = document.createElement("button"), remove = document.createElement("button");
+    edit.textContent = "Edit";
+    edit.ariaLabel = `Edit ${when}`;
+    edit.onclick = () => { $("message").textContent = ""; setForm(shift); $("shift-title").scrollIntoView(); $("from").focus(); };
+    remove.textContent = "Delete";
+    remove.ariaLabel = `Delete ${when}`;
+    remove.onclick = run(async () => {
+      if (!confirm(`Delete this shift? ${when}`)) return;
+      await api("DELETE", `/shifts/${shift.id}`);
+      if (editing?.id === shift.id) setForm(null);
+      await load();
+    });
+    const buttons = document.createElement("div");
+    buttons.append(edit, " ", remove);
+    item.append(buttons);
+  });
 }
 
 async function load() {
@@ -93,6 +143,7 @@ async function load() {
   $("connections").textContent = me.connections.join(", ") || "none yet";
   $("zone").textContent = `Set my time zone to ${deviceZone}`;
   $("zone").hidden = me.timezone === deviceZone;
+  showShifts(await api("GET", "/shifts"));
   const team = await api("GET", "/availability");
   fill($("slots"), team.common_slots, "No common time in the next 7 days");
   $("unknown").textContent = team.unknown_members.length
@@ -111,11 +162,14 @@ $("join").onclick = run(async () => {
   $("message").textContent = "Code accepted. Now sign in.";
 });
 $("demo").onclick = run(async () => { await api("POST", "/demo"); await load(); });
-$("logout").onclick = run(async () => { await api("POST", "/auth/logout"); await load(); });
+$("logout").onclick = run(async () => { await api("POST", "/auth/logout"); setForm(null); await load(); });
 $("zone").onclick = run(async () => { await api("PATCH", "/me", { timezone: deviceZone }); await load(); });
-$("add").onclick = run(async () => {
+$("cancel").onclick = () => setForm(null);
+$("save").onclick = run(async () => {
   if (!$("from").value || !$("to").value) throw new Error("Choose a start and an end");
-  await api("POST", "/shifts", { starts_at: new Date($("from").value).toISOString(), ends_at: new Date($("to").value).toISOString() });
+  const times = { starts_at: new Date($("from").value).toISOString(), ends_at: new Date($("to").value).toISOString() };
+  await (editing ? api("PUT", `/shifts/${editing.id}`, times) : api("POST", "/shifts", times));
+  setForm(null);
   await load();
 });
 run(load)();

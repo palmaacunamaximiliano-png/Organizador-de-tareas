@@ -193,7 +193,24 @@ def test_shifts_count_as_busy_and_belong_to_one_person(client, internet):
     client.post("/auth/logout")
     internet.subject = "person-2"
     sign_in(client)
+    assert client.put(f"/shifts/{created['id']}", json=shift).status_code == 404
     assert client.delete(f"/shifts/{created['id']}").status_code == 404
+
+
+def test_editing_a_shift_replaces_its_times(client):
+    sign_in(client)
+    old = {"starts_at": "2026-12-21T11:00:00Z", "ends_at": "2026-12-21T12:00:00Z"}
+    new = {"starts_at": "2026-12-21T14:00:00Z", "ends_at": "2026-12-21T16:00:00Z"}
+    shift_id = client.post("/shifts", json=old).json()["id"]
+    assert client.put(f"/shifts/{shift_id}", json=new).status_code == 200
+    assert client.get("/shifts").json() == [{"id": shift_id, **new}]
+    team = client.get("/availability", params={"start": START, "days": 1}).json()
+    starts = [block["start"][11:13] for block in team["members"][0]["busy"]]
+    assert starts == ["09", "14"]
+
+    backwards = {"starts_at": new["ends_at"], "ends_at": new["starts_at"]}
+    assert client.put(f"/shifts/{shift_id}", json=backwards).status_code == 422
+    assert client.get("/shifts").json() == [{"id": shift_id, **new}]
 
 
 def test_shift_must_end_after_it_starts(client):

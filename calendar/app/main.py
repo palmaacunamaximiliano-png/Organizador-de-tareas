@@ -204,6 +204,13 @@ class Shift(BaseModel):
     ends_at: AwareDatetime
 
 
+def shift_times(body: Shift) -> tuple[str, str]:
+    """Check the shift and return its start and end as UTC text."""
+    if not timedelta(0) < body.ends_at - body.starts_at <= timedelta(hours=24):
+        raise HTTPException(422, "A shift must end after it starts and last 24 hours at most")
+    return as_text(body.starts_at), as_text(body.ends_at)
+
+
 @app.get("/shifts")
 def list_shifts(user: User, db: Db) -> list[dict]:
     rows = db.execute(
@@ -215,13 +222,23 @@ def list_shifts(user: User, db: Db) -> list[dict]:
 
 @app.post("/shifts", status_code=201)
 def add_shift(body: Shift, user: User, db: Db) -> dict:
-    if not timedelta(0) < body.ends_at - body.starts_at <= timedelta(hours=24):
-        raise HTTPException(422, "A shift must end after it starts and last 24 hours at most")
-    starts_at, ends_at = as_text(body.starts_at), as_text(body.ends_at)
+    starts_at, ends_at = shift_times(body)
     shift_id = db.execute(
         "INSERT INTO shifts (user_id, starts_at, ends_at) VALUES (?, ?, ?) RETURNING id",
         (user["id"], starts_at, ends_at),
     ).fetchone()["id"]
+    return {"id": shift_id, "starts_at": starts_at, "ends_at": ends_at}
+
+
+@app.put("/shifts/{shift_id}")
+def edit_shift(shift_id: int, body: Shift, user: User, db: Db) -> dict:
+    starts_at, ends_at = shift_times(body)
+    changed = db.execute(
+        "UPDATE shifts SET starts_at = ?, ends_at = ? WHERE id = ? AND user_id = ?",
+        (starts_at, ends_at, shift_id, user["id"]),
+    ).rowcount
+    if not changed:
+        raise HTTPException(404, "Shift not found")
     return {"id": shift_id, "starts_at": starts_at, "ends_at": ends_at}
 
 

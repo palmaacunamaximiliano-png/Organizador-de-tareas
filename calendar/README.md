@@ -8,7 +8,7 @@ Shows when each member is busy and when the whole team can meet, across shifts a
 
 - Sign in with Google or Microsoft (Outlook), with a team invite code the first time.
 - Link both calendars to one person.
-- Add work shifts by hand.
+- Add, edit and delete your own work shifts.
 - See common free time. Nights (22:00 to 08:00 in each person's time zone) are excluded.
 
 It reads **busy times only**. It never reads titles, guests or locations, and it cannot create or change events.
@@ -78,7 +78,7 @@ For Outlook, add `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET` under **Env
 | POST | `/auth/logout` | Sign out |
 | GET, PATCH, DELETE | `/me` | See, set time zone, delete account |
 | GET, POST | `/shifts` | List or add my shifts |
-| DELETE | `/shifts/{id}` | Delete my shift |
+| PUT, DELETE | `/shifts/{id}` | Edit or delete my shift |
 | GET | `/availability?start=&days=&minutes=` | Team busy times and common free slots |
 | GET | `/health` | Status |
 
