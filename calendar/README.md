@@ -83,6 +83,8 @@ For Outlook, add `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET` under **Env
 | PUT, DELETE | `/shifts/{id}` | Edit or delete my shift |
 | GET | `/availability?start=&days=&minutes=` | Team busy times and common free slots |
 | GET | `/health` | Status |
+| GET, POST | `/survey` | Public survey page and its answers (no sign in) |
+| GET | `/survey/results.csv` | Download survey answers (members only) |
 
 ## How the code is organized
 
