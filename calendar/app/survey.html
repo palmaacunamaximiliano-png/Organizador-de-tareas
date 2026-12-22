@@ -84,42 +84,55 @@ const SECTIONS = [
     { id: "job", type: "many", es: "¿En qué área trabajas?", pt: "Em qual área você trabalha?",
       options: [["lift_ops", "Lift ops / ticket scanners", "Lift ops / ticket scanners"], ["base_ops", "Base ops / janitors", "Base ops / janitors"], ["food_beverage", "Food & beverage", "Food & beverage"], ["support", "Support", "Support"], ["instructor", "Instructor de ski o snowboard", "Instrutor de esqui ou snowboard"], OTHER] },
   ]},
-  { es: "El viaje", pt: "A viagem", questions: [
-    { id: "route", type: "one", es: "¿Cómo llegaste a Stowe desde tu país?", pt: "Como você chegou a Stowe do seu país?",
+  { es: "De tu país hasta el housing", pt: "Do seu país até a moradia", questions: [
+    { id: "route", type: "one", es: "¿Cómo llegaste?", pt: "Como você chegou?",
       options: [["fly_btv", "Vuelo hasta Burlington (BTV)", "Voo até Burlington (BTV)"], ["boston_bus", "Vuelo a Boston y luego bus o tren", "Voo para Boston e depois ônibus ou trem"], ["boston_car", "Vuelo a Boston y luego auto", "Voo para Boston e depois carro"], ["nyc_bus", "Vuelo a Nueva York y luego bus o tren", "Voo para Nova York e depois ônibus ou trem"], OTHER] },
-    { id: "trip_cost", type: "number", es: "¿Cuánto te costó todo el viaje hasta Stowe?", pt: "Quanto custou a viagem inteira até Stowe?", hint: { es: "En dólares (USD), aproximado.", pt: "Em dólares (USD), aproximado." } },
-    { id: "last_leg", type: "one", es: "¿Cómo hiciste el último tramo hasta Stowe?", pt: "Como você fez o último trecho até Stowe?",
-      options: [["shared_ride", "Ride compartido", "Carona compartilhada"], ["uber", "Uber o Lyft", "Uber ou Lyft"], ["free_bus", "Bus gratuito", "Ônibus gratuito"], ["employer", "Me fue a buscar el empleador", "O empregador me buscou"], OTHER] },
-    { id: "last_leg_cost", type: "number", es: "¿Cuánto pagaste por ese último tramo?", pt: "Quanto você pagou por esse último trecho?", hint: { es: "En dólares (USD). Pon 0 si fue gratis.", pt: "Em dólares (USD). Coloque 0 se foi grátis." } },
+    { id: "trip_cost", type: "number", es: "¿Cuánto te costó en total llegar hasta el housing?", pt: "Quanto custou no total chegar até a moradia?", hint: { es: "En dólares (USD), aproximado, sumando vuelos y transporte.", pt: "Em dólares (USD), aproximado, somando voos e transporte." } },
+    { id: "trip_hours", type: "number", es: "Desde que aterrizaste en EE. UU., ¿cuántas horas tardaste en llegar al housing?", pt: "Desde que pousou nos EUA, quantas horas levou para chegar à moradia?" },
+    { id: "trip_problems", type: "many", es: "¿Qué problemas tuviste en el viaje?", pt: "Quais problemas você teve na viagem?", hint: { es: "Marca todos los que te pasaron.", pt: "Marque todos que aconteceram." },
+      options: [["expensive_flights", "Vuelos muy caros", "Voos muito caros"], ["long_layovers", "Escalas largas o vuelos perdidos", "Escalas longas ou voos perdidos"], ["no_route_info", "No sabía cómo llegar a Stowe desde el aeropuerto", "Não sabia como chegar a Stowe saindo do aeroporto"], ["last_leg_cost", "El último tramo fue caro (Uber, ride)", "O último trecho foi caro (Uber, carona)"], ["night_arrival", "Llegué de noche o sin transporte disponible", "Cheguei à noite ou sem transporte disponível"], ["luggage_cold", "Equipaje pesado o frío sin ropa adecuada", "Bagagem pesada ou frio sem roupa adequada"], ["checkin", "No sabía dónde ni cómo hacer el check-in del housing", "Não sabia onde nem como fazer o check-in da moradia"], ["language", "El idioma", "O idioma"], ["none", "Ninguno", "Nenhum"], OTHER] },
+    { id: "trip_story", type: "text", es: "¿Qué fue lo más difícil del viaje y qué te habría ayudado?", pt: "O que foi mais difícil na viagem e o que teria ajudado?" },
   ]},
-  { es: "Dinero y vivienda", pt: "Dinheiro e moradia", questions: [
-    { id: "cash", type: "number", es: "¿Cuánto dinero trajiste para vivir hasta tu primer sueldo?", pt: "Quanto dinheiro você trouxe para viver até o primeiro salário?", hint: { es: "En dólares (USD).", pt: "Em dólares (USD)." } },
-    { id: "cash_enough", type: "one", es: "¿Te alcanzó?", pt: "Foi suficiente?",
-      options: [["extra", "Sí, y me sobró", "Sim, e sobrou"], ["just", "Justo", "Na conta"], ["not_enough", "No me alcanzó", "Não foi suficiente"]] },
+  { es: "El housing", pt: "A moradia", questions: [
     { id: "housing", type: "one", es: "¿Dónde vives?", pt: "Onde você mora?",
       options: [["northern_lights", "Northern Lights", "Northern Lights"], ["the_inn", "The Inn", "The Inn"], ["the_dorms", "The Dorms", "The Dorms"], OTHER] },
     { id: "housing_cost", type: "number", es: "¿Cuánto pagas de arriendo al mes?", pt: "Quanto você paga de aluguel por mês?", hint: { es: "En dólares (USD), solo tu parte.", pt: "Em dólares (USD), só a sua parte." } },
-    { id: "housing_rating", type: "scale", es: "¿Qué tan conforme estás con tu vivienda?", pt: "Quão satisfeito você está com sua moradia?",
+    { id: "housing_problems", type: "many", es: "¿Qué problemas tienes con el housing?", pt: "Quais problemas você tem com a moradia?",
+      options: [["expensive", "Es caro", "É caro"], ["far", "Queda lejos del trabajo o de las tiendas", "Fica longe do trabalho ou das lojas"], ["crowded", "Somos demasiados", "Tem gente demais"], ["kitchen", "Cocina o baño compartido insuficiente", "Cozinha ou banheiro compartilhado insuficiente"], ["unclear_terms", "Depósito o contrato poco claro", "Depósito ou contrato pouco claro"], ["condition", "Calefacción, limpieza o mantención", "Aquecimento, limpeza ou manutenção"], ["hard_to_find", "Fue difícil conseguirlo antes de llegar", "Foi difícil conseguir antes de chegar"], ["none", "Ninguno", "Nenhum"], OTHER] },
+    { id: "housing_rating", type: "scale", es: "¿Qué tan conforme estás con tu housing?", pt: "Quão satisfeito você está com sua moradia?",
       ends: { es: ["Nada", "Muy conforme"], pt: ["Nada", "Muito satisfeito"] } },
+  ]},
+  { es: "Supermercado y dinero", pt: "Mercado e dinheiro", questions: [
     { id: "shops", type: "many", es: "¿Dónde compras comida y cosas básicas?", pt: "Onde você compra comida e coisas básicas?",
       options: [["shaws", "Shaw's (Stowe)", "Shaw's (Stowe)"], ["hannaford", "Hannaford (Morrisville)", "Hannaford (Morrisville)"], ["dollar_tree", "Dollar Tree (Morrisville)", "Dollar Tree (Morrisville)"], ["marshalls", "Marshalls", "Marshalls"], OTHER] },
+    { id: "food_week", type: "number", es: "¿Cuánto gastas en comida a la semana?", pt: "Quanto você gasta com comida por semana?", hint: { es: "En dólares (USD).", pt: "Em dólares (USD)." } },
+    { id: "shop_problems", type: "many", es: "¿Qué problemas tienes para comprar?", pt: "Quais problemas você tem para fazer compras?",
+      options: [["high_prices", "Los precios son más altos de lo que esperaba", "Os preços são mais altos do que eu esperava"], ["few_shops", "Hay pocas tiendas cerca", "Há poucas lojas perto"], ["no_transport", "No tengo cómo ir a las tiendas baratas (Morrisville)", "Não tenho como ir às lojas baratas (Morrisville)"], ["cheap_products", "No sé qué productos o marcas son más baratos", "Não sei quais produtos ou marcas são mais baratos"], ["discounts", "No conocía las tarjetas de cliente o descuentos", "Não conhecia os cartões de cliente ou descontos"], ["hours", "Los horarios no me calzan con el trabajo", "Os horários não batem com o trabalho"], ["none", "Ninguno", "Nenhum"], OTHER] },
+    { id: "cash", type: "number", es: "¿Cuánto dinero trajiste para vivir hasta tu primer sueldo?", pt: "Quanto dinheiro você trouxe para viver até o primeiro salário?", hint: { es: "En dólares (USD).", pt: "Em dólares (USD)." } },
+    { id: "cash_enough", type: "one", es: "¿Te alcanzó?", pt: "Foi suficiente?",
+      options: [["extra", "Sí, y me sobró", "Sim, e sobrou"], ["just", "Justo", "Na conta"], ["not_enough", "No me alcanzó", "Não foi suficiente"]] },
   ]},
-  { es: "La información", pt: "A informação", questions: [
-    { id: "hardest", type: "many", es: "¿Qué fue más difícil de averiguar antes de llegar?", pt: "O que foi mais difícil de descobrir antes de chegar?",
-      options: [["transport", "Cómo llegar", "Como chegar"], ["housing", "Vivienda", "Moradia"], ["money", "Cuánto dinero traer", "Quanto dinheiro trazer"], ["shopping", "Dónde comprar", "Onde comprar"], ["paperwork", "Trámites (SSN, banco, teléfono)", "Documentos (SSN, banco, celular)"], ["work", "Trabajo y horarios", "Trabalho e horários"], ["health", "Salud y seguro", "Saúde e seguro"], OTHER] },
-    { id: "sources", type: "many", es: "¿Dónde buscaste información?", pt: "Onde você procurou informação?",
+  { es: "El trabajo", pt: "O trabalho", questions: [
+    { id: "work_problems", type: "many", es: "¿Qué problemas has tenido en el trabajo?", pt: "Quais problemas você teve no trabalho?",
+      options: [["schedule_changes", "Los horarios cambian o avisan tarde", "Os horários mudam ou avisam em cima da hora"], ["few_hours", "Me dan pocas horas", "Me dão poucas horas"], ["too_many_hours", "Trabajo demasiadas horas", "Trabalho horas demais"], ["first_pay", "El primer sueldo tardó en llegar", "O primeiro salário demorou"], ["pay_taxes", "No entiendo mi sueldo, los impuestos o el paystub", "Não entendo meu salário, os impostos ou o paystub"], ["ssn_bank", "Trámites: SSN, cuenta de banco o teléfono", "Documentos: SSN, conta no banco ou celular"], ["training", "Poca capacitación o instrucciones poco claras", "Pouco treinamento ou instruções pouco claras"], ["language", "El idioma con jefes o clientes", "O idioma com chefes ou clientes"], ["cold_gear", "El frío o falta de equipo", "O frio ou falta de equipamento"], ["commute", "Llegar al trabajo en turnos muy temprano o tarde", "Chegar ao trabalho em turnos muito cedo ou tarde"], ["treatment", "El trato de un supervisor o compañero", "O tratamento de um supervisor ou colega"], ["none", "Ninguno", "Nenhum"], OTHER] },
+    { id: "work_story", type: "text", es: "¿Cuál ha sido el problema más complicado en el trabajo?", pt: "Qual foi o problema mais complicado no trabalho?" },
+  ]},
+  { es: "Para terminar", pt: "Para terminar", questions: [
+    { id: "biggest_problem", type: "one", es: "¿Cuál ha sido tu problema más grande en la temporada?", pt: "Qual foi seu maior problema na temporada?",
+      options: [["transport", "Llegar y moverse", "Chegar e se locomover"], ["housing", "El housing", "A moradia"], ["money", "Los precios y el dinero", "Os preços e o dinheiro"], ["work", "El trabajo", "O trabalho"], ["paperwork", "Los trámites", "Os documentos"], ["loneliness", "Estar lejos o sentirme solo", "Estar longe ou me sentir sozinho"], OTHER] },
+    { id: "sources", type: "many", es: "¿Dónde buscaste información antes de venir?", pt: "Onde você procurou informação antes de vir?",
       options: [["whatsapp", "Grupos de WhatsApp", "Grupos de WhatsApp"], ["agency", "Agencia de intercambio", "Agência de intercâmbio"], ["employer", "El empleador", "O empregador"], ["social", "Facebook, Instagram o TikTok", "Facebook, Instagram ou TikTok"], ["friends", "Amigos que ya habían ido", "Amigos que já tinham ido"], ["google", "Google o YouTube", "Google ou YouTube"], OTHER] },
-    { id: "wish", type: "text", es: "¿Qué te habría gustado saber antes de llegar?", pt: "O que você gostaria de ter sabido antes de chegar?" },
+    { id: "wish", type: "text", es: "¿Qué le dirías a alguien que viene la próxima temporada?", pt: "O que você diria para alguém que vem na próxima temporada?" },
     { id: "app_use", type: "one", es: "Si una app reuniera esta información, ¿la usarías?", pt: "Se um app reunisse essas informações, você usaria?",
       options: [["yes", "Sí", "Sim"], ["maybe", "Tal vez", "Talvez"], ["no", "No", "Não"]] },
   ]},
 ];
 
 const TEXT = {
-  es: { title: "¿Qué te habría servido saber antes de llegar a Stowe?", intro: "Somos estudiantes J-1 en Stowe y estamos armando una guía para los que vienen después. Son 5 minutos. Es anónima: no pedimos nombre ni correo.",
+  es: { title: "¿Qué problemas has tenido como J-1 en Stowe?", intro: "Somos estudiantes J-1 y queremos entender qué es difícil al llegar y vivir aquí, para armar una guía para los que vienen después. Son 5 a 7 minutos y es anónima: no pedimos nombre ni correo.",
         send: "Enviar respuestas", sending: "Enviando…", other: "¿Cuál?", required: "Responde de qué país eres.", failed: "No se pudieron enviar. Revisa tu conexión y vuelve a intentarlo.",
         doneTitle: "¡Gracias!", doneText: "Tus respuestas ayudan a los próximos estudiantes J-1. Puedes compartir este link con otros." },
-  pt: { title: "O que teria ajudado você a saber antes de chegar em Stowe?", intro: "Somos estudantes J-1 em Stowe e estamos montando um guia para quem vem depois. Leva 5 minutos. É anônima: não pedimos nome nem e-mail.",
+  pt: { title: "Quais problemas você teve como J-1 em Stowe?", intro: "Somos estudantes J-1 e queremos entender o que é difícil ao chegar e viver aqui, para montar um guia para quem vem depois. Leva de 5 a 7 minutos e é anônima: não pedimos nome nem e-mail.",
         send: "Enviar respostas", sending: "Enviando…", other: "Qual?", required: "Responda de qual país você é.", failed: "Não foi possível enviar. Verifique sua conexão e tente de novo.",
         doneTitle: "Obrigado!", doneText: "Suas respostas ajudam os próximos estudantes J-1. Você pode compartilhar este link com outras pessoas." },
 };
@@ -145,7 +158,8 @@ function currentAnswers() {
       answers[question.id] = ($(`q-${question.id}`)?.value ?? "").trim();
     }
     const other = $(`other-${question.id}`)?.value.trim();
-    if (other) answers[`${question.id}_other`] = other;
+    const otherChosen = document.querySelector(`[name="${question.id}"][value="other"]:checked`);
+    if (other && otherChosen) answers[`${question.id}_other`] = other;
   }
   return answers;
 }
@@ -194,6 +208,14 @@ function render(saved = {}) {
       return group;
     }
     group.append(...question.options.map(([key, es, pt]) => option(question, key, lang === "pt" ? pt : es, Array.isArray(value) ? value.includes(key) : value === key)));
+    if (question.options.some(([key]) => key === "none")) {
+      group.addEventListener("change", event => {
+        const boxes = [...group.querySelectorAll("input[type=checkbox]")];
+        if (event.target.value === "none" && event.target.checked) boxes.forEach(box => { if (box !== event.target) box.checked = false; });
+        else if (event.target.checked) boxes.find(box => box.value === "none").checked = false;
+        group.querySelector(".other") && (group.querySelector(".other").hidden = !group.querySelector('[value="other"]:checked'));
+      });
+    }
     if (question.options.includes(OTHER)) {
       const other = make("input", "other");
       other.type = "text";
