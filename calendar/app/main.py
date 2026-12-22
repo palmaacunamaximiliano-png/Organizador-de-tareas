@@ -150,7 +150,7 @@ def callback(
             code, f"{config.BASE_URL}/auth/{name}/callback", started["verifier"]
         )
         provider.check_calendar(tokens)
-        subject, display_name = provider.identity(tokens["access_token"])
+        subject, display_name, email = provider.identity(tokens["access_token"])
     except ProviderError as problem:
         raise HTTPException(502, str(problem)) from problem
 
@@ -175,6 +175,8 @@ def callback(
     else:
         raise HTTPException(403, "Enter the invite code first")
 
+    if email:  # also fills in people who signed up before we stored emails
+        db.execute("UPDATE users SET email = ? WHERE id = ?", (email, user_id))
     db.execute(
         "INSERT INTO connections (user_id, provider, subject, refresh_token) VALUES (?, ?, ?, ?)"
         " ON CONFLICT (user_id, provider) DO UPDATE"
@@ -327,21 +329,44 @@ def show(blocks: list[Block]) -> list[dict]:
     return [{"start": as_text(start), "end": as_text(end)} for start, end in blocks]
 
 
+def team_for_availability(request: Request, db: Db) -> str:
+    """Who is asking? A signed-in member, or Group B's server with the shared key.
+
+    The key opens /availability and nothing else. It is off while the setting is empty.
+    """
+    header = request.headers.get("authorization", "")
+    if not header.lower().startswith("bearer "):
+        return current_user(request, db)["team_id"]
+    sent = header[7:].strip()
+    if not config.GROUP_B_API_KEY or not secrets.compare_digest(
+        sent.encode(), config.GROUP_B_API_KEY.encode()
+    ):
+        raise HTTPException(401, "Wrong or missing API key")
+    first = db.execute("SELECT team_id FROM users ORDER BY id LIMIT 1").fetchone()
+    return first["team_id"] if first else "default"
+
+
+Team = Annotated[str, Depends(team_for_availability)]
+
+
 @app.get("/availability")
 def availability(
-    user: User,
+    team_id: Team,
     db: Db,
     start: AwareDatetime | None = None,
     days: Annotated[int, Query(ge=1, le=14)] = 7,
     minutes: Annotated[int, Query(ge=15, le=480)] = 30,
 ) -> dict:
-    """When each member is busy, and when the whole team can meet."""
+    """When each member is busy, and when the whole team can meet.
+
+    Open to signed-in members, or to a server that sends the Group B API key.
+    """
     begin = (start or datetime.now(UTC)).astimezone(UTC).replace(second=0, microsecond=0)
     end = begin + timedelta(days=days)
     members, unknown, everyone = [], [], []
 
     for member in db.execute(
-        "SELECT * FROM users WHERE team_id = ? ORDER BY name", (user["team_id"],)
+        "SELECT * FROM users WHERE team_id = ? ORDER BY name", (team_id,)
     ).fetchall():
         shifts = db.execute(
             "SELECT * FROM shifts WHERE user_id = ? AND ends_at > ? AND starts_at < ?",
@@ -359,6 +384,7 @@ def availability(
             {
                 "id": member["id"],
                 "name": member["name"],
+                "email": member["email"],
                 "timezone": member["timezone"],
                 "status": status,
                 "busy": show(merge(busy)),

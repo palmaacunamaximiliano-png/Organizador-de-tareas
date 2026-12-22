@@ -1,6 +1,7 @@
 """Full sign in and availability flow, with Google and Microsoft simulated."""
 
 import json
+import sqlite3
 from urllib.parse import parse_qs, urlparse
 
 import httpx
@@ -8,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import config, providers
-from app.db import Database
+from app.db import Database, create_tables
 from app.main import app
 
 START = "2026-12-21T00:00:00Z"
@@ -39,7 +40,11 @@ class FakeInternet:
                 "scope": "openid profile",
             }
         if "userinfo" in url:
-            return {"sub": self.subject, "name": f"Google {self.subject}"}
+            return {
+                "sub": self.subject,
+                "name": f"Google {self.subject}",
+                "email": f"{self.subject}@gmail.test",
+            }
         if "freeBusy" in url:
             busy = [{"start": "2026-12-21T09:00:00Z", "end": "2026-12-21T10:00:00Z"}]
             return {"calendars": {"primary": {"busy": busy}}}
@@ -58,7 +63,12 @@ class FakeInternet:
                 "value": [event("12", "13", "busy"), event("18", "19", "free")],
                 "@odata.nextLink": "https://graph.microsoft.com/v1.0/me/calendarView?page2",
             }
-        return {"id": self.subject, "displayName": f"Outlook {self.subject}"}
+        return {
+            "id": self.subject,
+            "displayName": f"Outlook {self.subject}",
+            "mail": None,  # some accounts have no mail, so the sign in name is used
+            "userPrincipalName": f"{self.subject}@outlook.test",
+        }
 
 
 @pytest.fixture
@@ -130,6 +140,14 @@ def test_people_see_a_page_when_sign_in_fails(client):
 def test_sign_in_works_whatever_the_permission_is_called(client):
     # The fake provider never lists the calendar permission, yet the calendar can be read.
     assert sign_in(client).status_code == 307
+
+
+def test_emails_are_stored_at_sign_in(client):
+    assert sign_in(client).status_code == 307
+    assert query("SELECT email FROM users")["email"] == "person-1@gmail.test"
+    # Linking Outlook while signed in saves its email, taken from the sign in name.
+    assert sign_in(client, "microsoft", invite=False).status_code == 307
+    assert query("SELECT email FROM users")["email"] == "person-1@outlook.test"
 
 
 def test_google_busy_times(client):
@@ -294,3 +312,67 @@ def test_demo_is_off_by_default_and_separate_from_the_real_team(client, monkeypa
     assert client.post("/demo").status_code == 204
     names = [member["name"] for member in client.get("/availability").json()["members"]]
     assert len(names) == 3 and all("demo" in name for name in names)
+
+
+def test_group_b_key_reads_availability_with_emails(client, monkeypatch):
+    sign_in(client)
+    client.post("/auth/logout")
+    monkeypatch.setattr(config, "GROUP_B_API_KEY", "group-b-key")
+    answer = client.get(
+        "/availability",
+        params={"start": START, "days": 1},
+        headers={"Authorization": "Bearer group-b-key"},
+    )
+    assert answer.status_code == 200
+    assert [m["email"] for m in answer.json()["members"]] == ["person-1@gmail.test"]
+
+
+def test_group_b_key_opens_nothing_else(client, monkeypatch):
+    sign_in(client)
+    client.post("/auth/logout")
+    monkeypatch.setattr(config, "GROUP_B_API_KEY", "group-b-key")
+    key = {"Authorization": "Bearer group-b-key"}
+    for path in ("/me", "/shifts", "/survey/results.csv"):
+        assert client.get(path, headers=key).status_code == 401
+    assert client.post("/shifts", json={}, headers=key).status_code == 401
+    assert client.post("/shifts/batch", json={}, headers=key).status_code == 401
+    assert client.patch("/me", json={"timezone": "UTC"}, headers=key).status_code == 401
+    assert client.delete("/me", headers=key).status_code == 401
+    assert query("SELECT COUNT(*) AS total FROM users")["total"] == 1
+
+
+def test_wrong_group_b_key_is_refused(client, monkeypatch):
+    monkeypatch.setattr(config, "GROUP_B_API_KEY", "group-b-key")
+    wrong = {"Authorization": "Bearer not-the-key"}
+    assert client.get("/availability", headers=wrong).status_code == 401
+
+
+def test_group_b_key_is_off_when_the_setting_is_empty(client):
+    assert config.GROUP_B_API_KEY == ""
+    for token in ("", "anything"):
+        headers = {"Authorization": f"Bearer {token}"}
+        assert client.get("/availability", headers=headers).status_code == 401
+
+
+def test_members_still_use_their_session_for_availability(client, monkeypatch):
+    monkeypatch.setattr(config, "GROUP_B_API_KEY", "group-b-key")
+    sign_in(client)
+    team = client.get("/availability", params={"start": START, "days": 1})
+    assert team.status_code == 200
+    assert team.json()["members"][0]["email"] == "person-1@gmail.test"
+
+
+def test_an_old_database_gets_the_email_column(tmp_path, monkeypatch):
+    path = tmp_path / "old.db"
+    old = sqlite3.connect(path)
+    old.execute(
+        "CREATE TABLE users (id INTEGER PRIMARY KEY, team_id TEXT, name TEXT, timezone TEXT)"
+    )
+    old.execute("INSERT INTO users (team_id, name, timezone) VALUES ('default', 'Old', 'UTC')")
+    old.commit()
+    old.close()
+    monkeypatch.setattr(config, "DATABASE_URL", "")
+    monkeypatch.setattr(config, "DATABASE", str(path))
+    create_tables()
+    create_tables()  # running twice is safe
+    assert query("SELECT name, email FROM users")["email"] is None

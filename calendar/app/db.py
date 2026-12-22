@@ -18,7 +18,8 @@ SCHEMA = [
         id {auto_id},
         team_id TEXT NOT NULL DEFAULT 'default',
         name TEXT NOT NULL,
-        timezone TEXT NOT NULL
+        timezone TEXT NOT NULL,
+        email TEXT
     )""",
     # subject is the user's permanent id at the provider. refresh_token is encrypted.
     """CREATE TABLE IF NOT EXISTS connections (
@@ -76,8 +77,22 @@ def create_tables() -> None:
     auto_id = "SERIAL PRIMARY KEY" if db.is_postgres else "INTEGER PRIMARY KEY AUTOINCREMENT"
     for table in SCHEMA:
         db.execute(table.format(auto_id=auto_id))
+    add_missing_columns(db)
     db.commit()
     db.close()
+
+
+def add_missing_columns(db: Database) -> None:
+    """Tables made by an older version lack newer columns. Add them, keeping the data."""
+    if db.is_postgres:
+        rows = db.execute(
+            "SELECT column_name AS name FROM information_schema.columns"
+            " WHERE table_schema = current_schema() AND table_name = 'users'"
+        )
+    else:
+        rows = db.execute("PRAGMA table_info(users)")
+    if "email" not in {row["name"] for row in rows.fetchall()}:
+        db.execute("ALTER TABLE users ADD COLUMN email TEXT")
 
 
 def get_db() -> Iterator[Database]:

@@ -126,8 +126,8 @@ class Provider:
             },
         )
 
-    def identity(self, access_token: str) -> tuple[str, str]:
-        """Return (permanent id, display name)."""
+    def identity(self, access_token: str) -> tuple[str, str, str | None]:
+        """Return (permanent id, display name, email or None)."""
         raise NotImplementedError
 
     def busy(self, access_token: str, start: datetime, end: datetime) -> list[Block]:
@@ -139,16 +139,16 @@ class Google(Provider):
     authorize_url = "https://accounts.google.com/o/oauth2/v2/auth"
     token_url = "https://oauth2.googleapis.com/token"
     calendar_scope = "https://www.googleapis.com/auth/calendar.freebusy"
-    scopes = f"openid profile {calendar_scope}"
+    scopes = f"openid profile email {calendar_scope}"
     extra_login_options = {"access_type": "offline", "prompt": "consent"}
 
-    def identity(self, access_token: str) -> tuple[str, str]:
+    def identity(self, access_token: str) -> tuple[str, str, str | None]:
         person = call(
             "GET",
             "https://openidconnect.googleapis.com/v1/userinfo",
             headers={"Authorization": f"Bearer {access_token}"},
         )
-        return person["sub"], person.get("name") or "Unnamed"
+        return person["sub"], person.get("name") or "Unnamed", person.get("email")
 
     def busy(self, access_token: str, start: datetime, end: datetime) -> list[Block]:
         answer = call(
@@ -177,13 +177,15 @@ class Microsoft(Provider):
     scopes = f"openid profile offline_access User.Read {calendar_scope}"
     extra_login_options = {"prompt": "select_account"}
 
-    def identity(self, access_token: str) -> tuple[str, str]:
+    def identity(self, access_token: str) -> tuple[str, str, str | None]:
         person = call(
             "GET",
-            "https://graph.microsoft.com/v1.0/me?$select=id,displayName",
+            "https://graph.microsoft.com/v1.0/me?$select=id,displayName,mail,userPrincipalName",
             headers={"Authorization": f"Bearer {access_token}"},
         )
-        return person["id"], person.get("displayName") or "Unnamed"
+        # mail is empty for some accounts. The sign in name is usually an email address.
+        email = person.get("mail") or person.get("userPrincipalName")
+        return person["id"], person.get("displayName") or "Unnamed", email
 
     def busy(self, access_token: str, start: datetime, end: datetime) -> list[Block]:
         url = "https://graph.microsoft.com/v1.0/me/calendarView?" + urlencode(
