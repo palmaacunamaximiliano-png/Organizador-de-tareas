@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#6b0f2a">
+<title>Team availability</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bordo: #6b0f2a;        /* header */
+    --bordo-deep: #4d0a1e;
+    --blue: #34506f;         /* buttons and links */
+    --blue-deep: #263c55;
+    --pale: #e8edf3;
+    --ink: #1b2530;
+    --soft: #56626f;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: #fff; color: var(--ink); font: 1rem/1.5 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+  .wrap { max-width: 44rem; margin: 0 auto; padding-inline: 1.25rem; }
+  h1, h2, p, ul { margin: 0; }
+  ul { padding: 0; list-style: none; }
+  h2 { font-size: 1.25rem; font-weight: 600; line-height: 1.25; }
+  .soft { color: var(--soft); font-size: .9375rem; }
+
+  button, input { font: inherit; }
+  button { min-height: 2.75rem; padding: .5rem 1.125rem; border: 1px solid var(--blue); border-radius: .375rem; background: #fff; color: var(--blue); font-weight: 600; cursor: pointer; }
+  button:hover { background: var(--pale); }
+  button:disabled { opacity: .55; cursor: default; }
+  button.main { background: var(--blue); color: #fff; }
+  button.main:hover { background: var(--blue-deep); }
+  button.plain { border-color: transparent; background: none; padding-inline: 0; text-decoration: underline; text-underline-offset: .2em; }
+  input { width: 100%; min-height: 2.75rem; padding: .5rem .75rem; border: 1px solid #8593a3; border-radius: .375rem; background: #fff; color: var(--ink); }
+  label { display: block; font-weight: 600; font-size: .9375rem; }
+  label input { margin-top: .25rem; font-weight: 400; font-size: 1rem; }
+  :focus-visible { outline: 3px solid #5f93c9; outline-offset: 2px; }
+
+  .top { background: var(--bordo); color: #fff; }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.75rem; }
+  .bar h1 { font-size: 1.0625rem; font-weight: 600; }
+  #account-open { width: 2.75rem; padding: 0; border-color: #ffffff80; border-radius: 50%; background: none; color: #fff; }
+  #account-open:hover { background: var(--bordo-deep); }
+  .top :focus-visible { outline-color: #fff; }
+
+  .tabs { display: flex; gap: 1.5rem; }
+  .tabs a { padding-block: .5rem; border-bottom: 3px solid transparent; color: #fff; font-weight: 600; text-decoration: none; }
+  .tabs a:hover { border-color: #ffffff80; }
+  .tabs [aria-current] { border-color: #fff; }
+  .pager { display: flex; align-items: center; justify-content: space-between; padding-block: .75rem; }
+  .pager button { width: 2.75rem; padding: 0; border: 0; background: none; color: #fff; font-size: 1.75rem; font-weight: 400; line-height: 1; }
+  .pager button:hover:enabled { background: var(--bordo-deep); }
+  .pager button:disabled { opacity: .35; }
+
+  .answer { padding-block: .25rem 1.5rem; min-height: 8.75rem; }
+  .answer .times { margin-top: .25rem; font-size: clamp(1.75rem, 8vw, 2.75rem); font-weight: 600; line-height: 1.2; letter-spacing: -.02em; }
+  .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: .25rem; }
+  .days button { display: grid; justify-items: center; padding: .5rem 0 .625rem; border: 0; border-radius: .375rem .375rem 0 0; background: none; color: #fff; font-weight: 400; font-size: .875rem; line-height: 1.3; }
+  .days button:not([aria-pressed="true"]):hover { background: var(--bordo-deep); }
+  .days strong { font-size: 1.25rem; }
+  .days i { width: 1.25rem; height: .1875rem; margin-top: .25rem; border-radius: 1rem; }
+  .days .free i { background: currentColor; }
+  .days [aria-pressed="true"] { background: #fff; color: var(--bordo); }
+
+  section { padding-block: 1.75rem .5rem; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+  .notice { padding-top: 1.25rem; }
+  .notice button { min-height: 0; padding: 0; }
+
+  .list { margin-top: .5rem; }
+  .list li { display: flex; justify-content: space-between; gap: 1rem; padding-block: .625rem; }
+  .list strong { flex: none; max-width: 50%; }
+  .list li span { color: var(--soft); text-align: right; }
+  #shifts { margin-top: .75rem; }
+  #shifts li { align-items: baseline; padding-block: .25rem; }
+  #shifts li div { display: grid; justify-items: end; }
+  #shifts .add { color: var(--soft); font-weight: 400; }
+  summary { width: fit-content; padding-block: .625rem; color: var(--blue); font-weight: 600; cursor: pointer; }
+
+  .welcome { max-width: 26rem; margin: 0 auto; padding: 2.5rem 1.25rem; display: grid; gap: 1rem; }
+  .welcome .lead { font-size: clamp(1.75rem, 8vw, 2.5rem); font-weight: 600; line-height: 1.15; letter-spacing: -.02em; color: var(--bordo); }
+  .welcome form { display: grid; gap: .75rem; padding-top: .5rem; }
+
+  dialog { width: min(26rem, calc(100% - 2rem)); padding: 1.5rem; border: 0; border-radius: .5rem; color: var(--ink); }
+  dialog::backdrop { background: #1b2530a6; }
+  dialog form, dialog .stack { display: grid; gap: 1rem; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+  .check { display: flex; align-items: center; gap: .625rem; min-height: 2.75rem; }
+  .check input { flex: none; width: 1.25rem; min-height: 0; height: 1.25rem; margin: 0; accent-color: var(--blue); }
+  #repeat-options { display: grid; gap: 1rem; }
+  fieldset { display: grid; grid-template-columns: repeat(7, 1fr); gap: .25rem; margin: 0; padding: 0; border: 0; }
+  legend { margin-bottom: .25rem; font-weight: 600; font-size: .9375rem; }
+  fieldset label { position: relative; display: grid; place-items: center; min-height: 2.75rem; border: 1px solid #8593a3; border-radius: .375rem; font-weight: 400; cursor: pointer; }
+  fieldset label:has(:checked) { border-color: var(--blue); background: var(--blue); color: #fff; }
+  fieldset label:has(:focus-visible) { outline: 3px solid #5f93c9; outline-offset: 2px; }
+  fieldset input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .pair input, dialog input { min-width: 0; }
+  .error { color: #9c1133; font-weight: 600; }
+  .error:empty { display: none; }
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <div class="bar">
+      <h1>Team availability</h1>
+      <button id="account-open" hidden></button>
+    </div>
+    <div id="week" hidden>
+      <nav class="tabs" aria-label="Screens">
+        <a href="#free">Free times</a>
+        <a href="#shifts">My shifts</a>
+      </nav>
+      <div class="pager">
+        <button id="previous" aria-label="Previous week">‹</button>
+        <p id="week-name" aria-live="polite"></p>
+        <button id="next" aria-label="Next week">›</button>
+      </div>
+    </div>
+    <div id="summary" hidden>
+      <div class="answer" aria-live="polite">
+        <p id="answer-label"></p>
+        <div class="times" id="answer-times"></div>
+      </div>
+      <div class="days" id="days"></div>
+    </div>
+  </div>
+</header>
+
+<p class="wrap error" id="message" role="alert"></p>
+
+<main id="signed-out" class="welcome" hidden>
+  <p class="lead">Find a time that works for everyone.</p>
+  <p id="welcome-text">Your team sees only when you are busy.</p>
+  <button class="main" data-connect="google">Sign in with Google</button>
+  <button class="main" data-connect="microsoft">Sign in with Outlook</button>
+  <details id="first-time">
+    <summary>First time here?</summary>
+    <form id="join">
+      <label>Invite code <input id="code" autocomplete="off" required></label>
+      <button>Use code</button>
+    </form>
+  </details>
+  <button id="demo" class="plain" hidden>Try the demo team</button>
+</main>
+
+<main id="signed-in" class="wrap" hidden>
+  <div id="notices"></div>
+  <section id="free-view">
+    <h2 id="team-title"></h2>
+    <ul class="list" id="team"></ul>
+    <p class="soft">Free times leave out each person's night, from 10 PM to 8 AM.</p>
+  </section>
+  <section id="shifts-view">
+    <button class="main" id="add">Add shift</button>
+    <ul class="list" id="shifts"></ul>
+  </section>
+</main>
+
+<dialog id="shift-dialog" aria-labelledby="shift-title">
+  <form id="shift-form">
+    <h2 id="shift-title"></h2>
+    <label>Date <input id="date" type="date" required></label>
+    <div class="pair">
+      <label>Starts <input id="from" type="time" required></label>
+      <label>Ends <input id="to" type="time" required></label>
+    </div>
+    <p class="soft" id="overnight" hidden>This shift ends the next day.</p>
+    <label class="check" id="repeat-row"><input id="repeat" type="checkbox"> Repeat every week</label>
+    <div id="repeat-options" hidden>
+      <fieldset id="weekdays"><legend>On these days</legend></fieldset>
+      <label>Until <input id="until" type="date"></label>
+    </div>
+    <label class="check" id="later-row" hidden><input id="later" type="checkbox"> <span id="later-text"></span></label>
+    <p class="error" id="shift-error" role="alert"></p>
+    <div class="row">
+      <button class="main" id="save"></button>
+      <button type="button" class="plain" id="delete">Delete</button>
+      <button type="button" class="plain" data-close>Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="account" aria-labelledby="name">
+  <div class="stack">
+    <div><h2 id="name"></h2><p class="soft" id="details"></p></div>
+    <button id="zone"></button>
+    <button data-connect="google" data-link="Google"></button>
+    <button data-connect="microsoft" data-link="Outlook"></button>
+    <p class="soft">To change a calendar event, edit it in Google or Outlook.</p>
+    <div class="row">
+      <button id="logout">Sign out</button>
+      <button class="plain" data-close>Close</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const cityOf = zone => zone.split("/").pop().replaceAll("_", " ");
+
+const WEEKS = 10;     // how far ahead people can plan
+
+let me = null;        // who is signed in
+let shifts = [];      // all my shifts
+let week = 0;         // which week is shown: 0 starts today
+let selected = 0;     // which of its seven days is shown
+let team = null;      // everyone's times for that week
+let loadedAt = null;  // when we last asked the server
+let weeks = new Map();  // weeks already asked for, so going back is instant
+let editing = null;   // the shift being edited, or null when adding
+
+// ---------- Small helpers ----------
+
+function make(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text) element.textContent = text;
+  return element;
+}
+
+async function api(method, path, body) {
+  const response = await fetch(path, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : {},
+    body: body && JSON.stringify(body),
+  });
+  if (response.status === 204) return null;
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(typeof data.detail === "string" ? data.detail : "Something went wrong. Reload the page and try again.");
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+// Runs an action and shows any error in the given place.
+const run = (action, place = "message") => async event => {
+  event?.preventDefault();
+  $(place).textContent = "";
+  try { await action(); } catch (error) { $(place).textContent = error.message; }
+};
+
+// ---------- Dates, always in this device's time zone ----------
+
+const formatter = options => new Intl.DateTimeFormat("en", options);
+const clock = { format: date => formatter({ hour: "numeric", minute: date.getMinutes() ? "2-digit" : undefined }).format(date) };
+const longDay = formatter({ weekday: "long", month: "long", day: "numeric" });
+const shortDay = formatter({ weekday: "short", month: "short", day: "numeric" });
+const two = number => String(number).padStart(2, "0");
+const dateValue = date => `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+const timeValue = date => `${two(date.getHours())}:${two(date.getMinutes())}`;
+
+function dayStart(offset) {
+  const today = new Date();
+  return new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
+}
+
+// The parts of these blocks that fall inside [from, to].
+function inside(blocks, from, to) {
+  return blocks
+    .map(block => ({ start: new Date(Math.max(new Date(block.start), from)), end: new Date(Math.min(new Date(block.end), to)) }))
+    .filter(block => block.end > block.start);
+}
+
+const weekDay = offset => dayStart(week * 7 + offset);
+
+function rangeText({ start, end }) {
+  const midnight = end.getHours() + end.getMinutes() === 0;
+  return `${clock.format(start)} to ${midnight ? "midnight" : clock.format(end)}`;
+}
+
+// Common times still ahead of us that last at least half an hour.
+function commonTimes(offset) {
+  if (!team) return [];
+  const from = Math.max(weekDay(offset), new Date());
+  return inside(team.common_slots, from, weekDay(offset + 1)).filter(slot => slot.end - slot.start >= 30 * 60000);
+}
+
+// ---------- The selected day ----------
+
+function showDays() {
+  $("days").replaceChildren(...Array.from({ length: 7 }, (_, offset) => {
+    const date = weekDay(offset), isFree = commonTimes(offset).length > 0;
+    const button = make("button", isFree ? "free" : "");
+    button.append(formatter({ weekday: "short" }).format(date), make("strong", "", String(date.getDate())), make("i"));
+    button.ariaPressed = String(offset === selected);
+    button.ariaLabel = `${longDay.format(date)}, ${!team ? "checking" : isFree ? "everyone has free time" : "no common time"}`;
+    button.onclick = () => { selected = offset; showDay(); $("days").children[offset].focus(); };
+    return button;
+  }));
+}
+
+function showDay() {
+  showDays();
+  const from = weekDay(selected), to = weekDay(selected + 1), slots = commonTimes(selected);
+  $("team-title").textContent = `The team on ${shortDay.format(from)}`;
+  if (!team) {
+    $("answer-label").textContent = "Checking everyone's calendar";
+    $("answer-times").replaceChildren();
+    $("team").replaceChildren();
+    return;
+  }
+  const unsure = team.unknown_members.length > 0;
+  $("answer-label").textContent = slots.length ? (unsure ? "Everyone we can check is free" : "Everyone is free") : longDay.format(from);
+  $("answer-times").replaceChildren(...(slots.length
+    ? slots.map(slot => make("p", "", rangeText(slot)))
+    : [make("p", "", "No time works for everyone")]));
+  $("team").replaceChildren(...team.members.map(member => {
+    const item = make("li"), busy = inside(member.busy, from, to);
+    const text = member.status !== "ok" ? "Calendar not connected" : busy.length ? `Busy ${busy.map(rangeText).join(", ")}` : "Nothing scheduled";
+    item.append(make("strong", "", member.name), make("span", "", text));
+    return item;
+  }));
+}
+
+// Show the week's free times, asking the server only if we don't have them yet.
+async function loadTeam() {
+  const asked = week;
+  team = weeks.get(week) ?? null;
+  showDay();
+  if (!team) {
+    const start = encodeURIComponent(weekDay(0).toISOString());
+    const answer = await api("GET", `/availability?days=8&start=${start}`);
+    weeks.set(asked, answer);
+    if (asked !== week) return;  // the person has moved to another week
+    team = answer;
+    showDay();
+  }
+  showNotices();
+}
+
+// ---------- Screens ----------
+
+const showScreen = run(async () => {
+  const onShifts = location.hash === "#shifts";
+  document.querySelectorAll(".tabs a").forEach(link => {
+    link.ariaCurrent = link.hash === (onShifts ? "#shifts" : "#free") ? "page" : null;
+  });
+  $("summary").hidden = $("free-view").hidden = onShifts;
+  $("shifts-view").hidden = !onShifts;
+  $("week-name").textContent = formatter({ month: "short", day: "numeric" }).formatRange(weekDay(0), weekDay(6));
+  $("previous").disabled = week === 0;
+  $("next").disabled = week === WEEKS - 1;
+  showNotices();
+  if (onShifts) showShifts();
+  else await loadTeam();
+});
+
+function moveWeek(step) {
+  week += step;
+  selected = 0;
+  showScreen();
+}
+
+// ---------- Notices ----------
+
+function notice(text, buttonText, action) {
+  const box = make("div", "notice"), button = make("button", "plain", buttonText);
+  box.append(make("p", "", text));
+  if (action) { button.onclick = action; box.append(button); }
+  return box;
+}
+
+function showNotices() {
+  const members = team?.members ?? [];
+  const notices = [], mine = members.find(member => member.id === me.id);
+  if (me.timezone !== deviceZone) {
+    notices.push(notice(`Your time zone is set to ${cityOf(me.timezone)}.`, `Use ${cityOf(deviceZone)}`, setZone));
+  }
+  if (mine?.status === "reconnect_needed") {
+    notices.push(notice("We can't read your calendar. Sign in again so the team sees the right times.", "Reconnect calendar", () => connect(me.connections[0])));
+  }
+  const others = members.filter(member => member.status !== "ok" && member.id !== me.id).map(member => member.name);
+  if (others.length) notices.push(notice(`Free times may be wrong for ${others.join(", ")}. They need to reconnect their calendar.`));
+  $("notices").replaceChildren(...notices);
+}
+
+// ---------- Shifts ----------
+
+function showShifts() {
+  $("shifts").replaceChildren(...Array.from({ length: 7 }, (_, offset) => {
+    const date = weekDay(offset), item = make("li"), list = make("div");
+    const mine = shifts.filter(shift => dateValue(new Date(shift.starts_at)) === dateValue(date));
+    list.append(...mine.map(shift => {
+      const text = rangeText({ start: new Date(shift.starts_at), end: new Date(shift.ends_at) });
+      const button = make("button", "plain", text);
+      button.ariaLabel = `Edit shift, ${shortDay.format(date)}, ${text}`;
+      button.onclick = () => openShift(shift);
+      return button;
+    }));
+    if (!mine.length) {
+      const button = make("button", "plain add", "Add");
+      button.ariaLabel = `Add shift on ${shortDay.format(date)}`;
+      button.onclick = () => openShift(null, date);
+      list.append(button);
+    }
+    item.append(make("strong", "", shortDay.format(date)), list);
+    return item;
+  }));
+}
+
+// The same shift in later weeks: same weekday, same hours.
+function laterOnes(shift) {
+  const key = item => [item.starts_at, item.ends_at].map(text => timeValue(new Date(text))).join() + new Date(item.starts_at).getDay();
+  return shifts.filter(item => item.starts_at > shift.starts_at && key(item) === key(shift));
+}
+
+function openShift(shift, date = weekDay(0)) {
+  editing = shift;
+  $("shift-form").reset();
+  $("shift-error").textContent = "";
+  $("date").value = dateValue(shift ? new Date(shift.starts_at) : date);
+  $("until").value = $("until").max = dateValue(dayStart(WEEKS * 7 - 1));
+  if (shift) {
+    $("from").value = timeValue(new Date(shift.starts_at));
+    $("to").value = timeValue(new Date(shift.ends_at));
+  }
+  $("shift-title").textContent = shift ? "Edit shift" : "Add shift";
+  $("save").textContent = shift ? "Save changes" : "Add shift";
+  $("delete").hidden = !shift;
+  $("repeat-row").hidden = !!shift;
+  const later = shift ? laterOnes(shift).length : 0;
+  $("later-row").hidden = !later;
+  $("later-text").textContent = `Also change or delete the same shift in later weeks (${later})`;
+  checkRepeat();
+  checkOvernight();
+  $("shift-dialog").showModal();
+}
+
+const isOvernight = () => $("from").value && $("to").value && $("to").value < $("from").value;
+function checkOvernight() { $("overnight").hidden = !isOvernight(); }
+
+function checkRepeat() {
+  $("repeat-options").hidden = !$("repeat").checked;
+  $("until").required = $("repeat").checked;
+  if (!$("date").value) return;
+  const weekday = new Date(`${$("date").value}T00:00`).getDay();
+  document.querySelectorAll("#weekdays input").forEach(box => { box.checked = Number(box.value) === weekday; });
+}
+
+// The form's hours on a given date, ready to send.
+function timesOn(date) {
+  const at = (time, extraDays) => {
+    const [hours, minutes] = time.split(":").map(Number);
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate() + extraDays, hours, minutes).toISOString();
+  };
+  return { starts_at: at($("from").value, 0), ends_at: at($("to").value, isOvernight() ? 1 : 0) };
+}
+
+const plusDays = (date, days) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+
+function repeatedDates(first) {
+  const weekdays = [...document.querySelectorAll("#weekdays input:checked")].map(box => Number(box.value));
+  const last = new Date(`${$("until").value}T00:00`), dates = [];
+  for (let date = first; date <= last; date = plusDays(date, 1)) if (weekdays.includes(date.getDay())) dates.push(date);
+  if (!dates.length) throw new Error("Choose at least one day before the end date.");
+  return dates;
+}
+
+async function sendShifts(changes) {
+  await api("POST", "/shifts/batch", changes);
+  $("shift-dialog").close();
+  shifts = await api("GET", "/shifts");
+  weeks = new Map();
+  await showScreen();
+}
+
+async function saveShift() {
+  if ($("from").value === $("to").value) throw new Error("Choose an end time different from the start.");
+  const date = new Date(`${$("date").value}T00:00`);
+  if (!editing) return sendShifts({ add: ($("repeat").checked ? repeatedDates(date) : [date]).map(timesOn) });
+  const moved = Math.round((date - new Date(`${dateValue(new Date(editing.starts_at))}T00:00`)) / 86400000);
+  const chosen = [editing, ...($("later").checked ? laterOnes(editing) : [])];
+  await sendShifts({ edit: chosen.map(shift => ({ id: shift.id, ...timesOn(plusDays(new Date(shift.starts_at), moved)) })) });
+}
+
+async function deleteShift() {
+  const chosen = [editing, ...($("later").checked ? laterOnes(editing) : [])];
+  if (!confirm(chosen.length > 1 ? `Delete ${chosen.length} shifts?` : "Delete this shift?")) return;
+  await sendShifts({ delete: chosen.map(shift => shift.id) });
+}
+
+// ---------- Account ----------
+
+const connect = provider => { location.href = `/auth/${provider}/login`; };
+const setZone = run(async () => { await api("PATCH", "/me", { timezone: deviceZone }); $("account").close(); weeks = new Map(); await load(); });
+
+function showAccount() {
+  $("account-open").textContent = [...me.name][0].toUpperCase();
+  $("account-open").ariaLabel = `Account: ${me.name}`;
+  $("name").textContent = me.name;
+  $("details").textContent = `Time zone: ${cityOf(me.timezone)}`;
+  $("zone").textContent = `Use ${cityOf(deviceZone)} time`;
+  $("zone").hidden = me.timezone === deviceZone;
+  document.querySelectorAll("[data-link]").forEach(button => {
+    button.textContent = `${me.connections.includes(button.dataset.connect) ? "Reconnect" : "Connect"} ${button.dataset.link}`;
+  });
+}
+
+// ---------- Start ----------
+
+async function load() {
+  const health = await api("GET", "/health");
+  $("demo").hidden = !health.demo;
+  document.querySelectorAll("[data-connect]").forEach(button => { button.hidden = !health.providers[button.dataset.connect]; });
+  try { me = await api("GET", "/me"); } catch (error) { if (error.status !== 401) throw error; }
+  $("signed-out").hidden = !!me;
+  $("account-open").hidden = $("week").hidden = $("signed-in").hidden = !me;
+  if (!me) return;
+  showAccount();
+  shifts = await api("GET", "/shifts");
+  loadedAt = new Date();
+  await showScreen();
+}
+
+// A page left open must not show an old week. On a new day, go back to today.
+// On returning to the page after five minutes, ask for the latest times.
+function refreshIfOld(returning) {
+  if (!me || !loadedAt || document.hidden || document.querySelector("dialog[open]")) return;
+  const now = new Date(), newDay = dateValue(now) !== dateValue(loadedAt);
+  if (!newDay && !(returning && now - loadedAt > 5 * 60000)) return;
+  if (newDay) week = selected = 0;
+  weeks = new Map();
+  run(load)();
+}
+
+document.addEventListener("visibilitychange", () => refreshIfOld(true));
+setInterval(() => refreshIfOld(false), 60000);
+
+document.querySelectorAll("[data-connect]").forEach(button => { button.onclick = () => connect(button.dataset.connect); });
+document.querySelectorAll("[data-close]").forEach(button => { button.onclick = () => button.closest("dialog").close(); });
+$("join").onsubmit = run(async () => {
+  await api("POST", "/auth/join", { code: $("code").value.trim() });
+  $("first-time").hidden = true;
+  $("welcome-text").textContent = "Code accepted. Now sign in, and tick the calendar box when asked.";
+});
+$("demo").onclick = run(async () => { await api("POST", "/demo"); await load(); });
+$("logout").onclick = run(async () => { await api("POST", "/auth/logout"); location.reload(); });
+$("account-open").onclick = () => $("account").showModal();
+$("zone").onclick = setZone;
+$("add").onclick = () => openShift(null);
+$("previous").onclick = () => moveWeek(-1);
+$("next").onclick = () => moveWeek(1);
+window.onhashchange = () => { if (me) showScreen(); };
+["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].forEach((name, value) => {
+  const label = make("label", "", name), box = make("input");
+  box.type = "checkbox";
+  box.value = value;
+  box.ariaLabel = formatter({ weekday: "long" }).format(new Date(2026, 0, 4 + value));
+  label.append(box);
+  $("weekdays").append(label);
+});
+$("repeat").onchange = $("date").onchange = checkRepeat;
+$("from").oninput = $("to").oninput = checkOvernight;
+$("shift-form").onsubmit = run(saveShift, "shift-error");
+$("delete").onclick = run(deleteShift, "shift-error");
+run(load)();
+</script>
+</html>
