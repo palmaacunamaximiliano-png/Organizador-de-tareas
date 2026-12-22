@@ -38,7 +38,7 @@ First find your callback address: it is the app's address plus `/auth/google/cal
 
 1. In [Google Cloud Console](https://console.cloud.google.com), create a project and enable **Google Calendar API**.
 2. Configure the OAuth consent screen: audience **External**, status **Testing**. Add each teammate as a test user.
-3. Add the scope `https://www.googleapis.com/auth/calendar.freebusy`.
+3. Add the scopes `https://www.googleapis.com/auth/calendar.freebusy` and `.../auth/userinfo.email` (shown as `email`, so Group B can reach members).
 4. Create an OAuth client of type **Web application** and add the callback address.
 5. Put the client ID and secret in `.env`.
 
@@ -81,10 +81,24 @@ For Outlook, add `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET` under **Env
 | GET, POST | `/shifts` | List or add my shifts |
 | POST | `/shifts/batch` | Add, edit and delete many shifts at once |
 | PUT, DELETE | `/shifts/{id}` | Edit or delete my shift |
-| GET | `/availability?start=&days=&minutes=` | Team busy times and common free slots |
+| GET | `/availability?start=&days=&minutes=` | Team busy times and common free slots. Each member has `id`, `name`, `email` (`null` if unknown), `timezone`, `status` and `busy`. Needs a sign in, or the Group B API key (see below) |
 | GET | `/health` | Status |
 | GET, POST | `/survey` | Public survey page and its answers (no sign in) |
 | GET | `/survey/results.csv` | Download survey answers (members only) |
+
+### Group B API key
+
+Another app can read `/availability` from its server with a shared secret instead of a sign in:
+
+```
+curl -H "Authorization: Bearer $GROUP_B_API_KEY" "https://your-app.onrender.com/availability?days=7"
+```
+
+- Set `GROUP_B_API_KEY` to a long random secret: `python -c 'import secrets; print(secrets.token_urlsafe(32))'`. Share it only with Group B, privately.
+- Leave it empty and the option is off: every Bearer request gets 401.
+- A wrong key gets 401. The key opens `/availability` only, read-only. All other endpoints still need a sign in.
+- It reads the installation's single team (the team of the first user).
+- `email` comes from Google or Microsoft at sign in. People who signed in before this change show `null` until they sign in again.
 
 ## How the code is organized
 

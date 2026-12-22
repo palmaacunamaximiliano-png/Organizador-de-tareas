@@ -27,3 +27,6 @@ services:
         sync: false
       - key: GOOGLE_CLIENT_SECRET
         sync: false
+      # Optional. Lets Group B read /availability. Leave empty to keep it off.
+      - key: GROUP_B_API_KEY
+        sync: false

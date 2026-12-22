@@ -40,5 +40,7 @@ INVITE_CODE = required("INVITE_CODE")
 BASE_URL = find_base_url()
 DEMO_MODE = os.environ.get("DEMO_MODE") == "1"
 DEFAULT_TIMEZONE = os.environ.get("DEFAULT_TIMEZONE") or "UTC"
+# Secret that lets Group B read /availability from their server. Empty means off.
+GROUP_B_API_KEY = os.environ.get("GROUP_B_API_KEY", "")
 DATABASE_URL = os.environ.get("DATABASE_URL", "")  # Postgres. Empty means SQLite.
 DATABASE = os.environ.get("DATABASE") or "calendar.db"
