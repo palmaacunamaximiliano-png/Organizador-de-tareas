@@ -75,7 +75,7 @@ def client(tmp_path, monkeypatch, internet):
         yield test_client
     if config.DATABASE_URL:
         db = Database()
-        db.execute("DROP TABLE shifts, connections, users")
+        db.execute("DROP TABLE survey_responses, shifts, connections, users")
         db.commit()
         db.close()
 
@@ -245,6 +245,27 @@ def test_if_one_change_fails_none_is_saved(client, internet):
     assert client.post("/shifts/batch", json={"add": [good], "delete": [other]}).status_code == 404
     assert client.get("/shifts").json() == []
     assert query("SELECT COUNT(*) AS total FROM shifts")["total"] == 1
+
+
+def test_anyone_can_answer_the_survey_but_only_members_see_results(client):
+    answer = {
+        "lang": "es",
+        "answers": {"country": "Chile", "hardest": ["=1+1", "housing"], "wish": ""},
+    }
+    assert client.get("/survey").status_code == 200
+    assert client.post("/survey", json=answer).status_code == 204
+    assert client.get("/survey/results.csv").status_code == 401
+    sign_in(client)
+    lines = client.get("/survey/results.csv").text.lstrip("\ufeff").splitlines()
+    assert lines[0] == "date,language,country,hardest"
+    assert lines[1].endswith(",es,Chile,'=1+1; housing")
+
+
+def test_survey_rejects_empty_answers_and_ignores_bots(client):
+    assert client.post("/survey", json={"lang": "es", "answers": {}}).status_code == 422
+    bot = {"lang": "es", "answers": {"country": "Spam"}, "website": "http://spam"}
+    assert client.post("/survey", json=bot).status_code == 204
+    assert query("SELECT COUNT(*) AS total FROM survey_responses")["total"] == 0
 
 
 def test_shift_must_end_after_it_starts(client):

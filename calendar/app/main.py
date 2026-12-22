@@ -1,8 +1,11 @@
 """The API. Start it with: uvicorn app.main:app --reload"""
 
 import base64
+import csv
 import hashlib
 import html
+import io
+import json
 import secrets
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
@@ -12,7 +15,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exception_handlers import http_exception_handler
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from pydantic import AwareDatetime, BaseModel, Field
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -370,6 +373,71 @@ def availability(
         "unknown_members": unknown,
         "common_slots": show(free_slots(everyone, begin, end, minutes)),
     }
+
+
+# ---------- Public survey ----------
+
+Answer = (
+    Annotated[str, Field(max_length=1000)]
+    | Annotated[list[Annotated[str, Field(max_length=200)]], Field(max_length=20)]
+)
+
+
+class SurveyAnswers(BaseModel):
+    lang: Annotated[str, Field(pattern="^(es|pt|en)$")]
+    answers: Annotated[
+        dict[Annotated[str, Field(pattern="^[a-z_]{1,40}$")], Answer], Field(max_length=40)
+    ]
+    website: str = ""  # hidden field: people leave it empty, spam bots fill it
+
+
+@app.get("/survey", include_in_schema=False)
+def survey_page() -> FileResponse:
+    return FileResponse(Path(__file__).parent / "survey.html")
+
+
+@app.post("/survey", status_code=204)
+def answer_survey(body: SurveyAnswers, db: Db) -> None:
+    """Anyone with the link can answer. No name, email or account is stored."""
+    if body.website:
+        return  # looks like a bot: pretend it worked
+    answers = {key: value for key, value in body.answers.items() if value not in ("", [])}
+    if not answers:
+        raise HTTPException(422, "Answer at least one question")
+    db.execute(
+        "INSERT INTO survey_responses (created_at, lang, answers) VALUES (?, ?, ?)",
+        (
+            datetime.now(UTC).strftime("%Y-%m-%d"),
+            body.lang,
+            json.dumps(answers, ensure_ascii=False),
+        ),
+    )
+
+
+def cell(value) -> str:
+    """One spreadsheet cell. Text that starts like a formula is kept as text."""
+    text = "; ".join(value) if isinstance(value, list) else str(value)
+    return "'" + text if text[:1] in ("=", "+", "-", "@") else text
+
+
+@app.get("/survey/results.csv")
+def survey_results(user: User, db: Db) -> Response:
+    """Every answer, for team members who are signed in."""
+    rows = db.execute("SELECT * FROM survey_responses ORDER BY id").fetchall()
+    answers = [json.loads(row["answers"]) for row in rows]
+    columns = sorted({key for answer in answers for key in answer})
+    table = io.StringIO()
+    writer = csv.writer(table)
+    writer.writerow(["date", "language", *columns])
+    for row, answer in zip(rows, answers, strict=True):
+        writer.writerow(
+            [row["created_at"], row["lang"], *(cell(answer.get(key, "")) for key in columns)]
+        )
+    return Response(
+        "\ufeff" + table.getvalue(),  # lets Excel read accents
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="survey-results.csv"'},
+    )
 
 
 # ---------- Demo ----------

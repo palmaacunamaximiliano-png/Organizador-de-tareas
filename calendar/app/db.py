@@ -35,6 +35,13 @@ SCHEMA = [
         starts_at TEXT NOT NULL,
         ends_at TEXT NOT NULL
     )""",
+    # Anonymous answers to the public survey. answers holds JSON.
+    """CREATE TABLE IF NOT EXISTS survey_responses (
+        id {auto_id},
+        created_at TEXT NOT NULL,
+        lang TEXT NOT NULL,
+        answers TEXT NOT NULL
+    )""",
 ]
 
 

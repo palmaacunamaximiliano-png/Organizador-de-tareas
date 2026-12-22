@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#6b0f2a">
+<title>Encuesta J-1 en Stowe</title>
+<style>
+  :root { --bordo: #6b0f2a; --blue: #34506f; --blue-deep: #263c55; --pale: #e8edf3; --ink: #1b2530; --soft: #56626f; --line: #dde3ea; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: #fff; color: var(--ink); font: 1rem/1.5 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+  .wrap { max-width: 40rem; margin: 0 auto; padding-inline: 1.25rem; }
+  header { background: var(--bordo); color: #fff; }
+  .bar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 3.75rem; }
+  .bar strong { font-weight: 600; }
+  .langs { display: flex; gap: .25rem; }
+  .langs button { min-height: 2.25rem; padding: .25rem .75rem; border: 1px solid #ffffff80; border-radius: .375rem; background: none; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  .langs [aria-pressed="true"] { background: #fff; color: var(--bordo); }
+  .intro { padding-block: 1.5rem 2rem; }
+  .intro h1 { margin: 0 0 .75rem; font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.15; letter-spacing: -.02em; }
+  .intro p { margin: 0; max-width: 34rem; color: #f3e7eb; }
+  h2 { margin: 2.25rem 0 0; font-size: 1.25rem; color: var(--bordo); }
+  fieldset, .q { margin: 1.5rem 0 0; padding: 0; border: 0; }
+  legend, .q > label { display: block; margin-bottom: .5rem; font-weight: 600; }
+  .opt { display: flex; align-items: center; gap: .75rem; min-height: 2.75rem; padding-inline: .75rem; border: 1px solid var(--line); border-radius: .375rem; cursor: pointer; }
+  .opt + .opt { margin-top: .375rem; }
+  .opt:has(:checked) { border-color: var(--blue); background: var(--pale); }
+  .opt input { flex: none; width: 1.125rem; height: 1.125rem; margin: 0; accent-color: var(--blue); }
+  .scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: .375rem; }
+  .scale .opt { justify-content: center; padding: 0; }
+  .scale .opt + .opt { margin-top: 0; }
+  .ends { display: flex; justify-content: space-between; margin-top: .25rem; font-size: .875rem; color: var(--soft); }
+  input[type=text], input[type=number], textarea { width: 100%; min-height: 2.75rem; padding: .5rem .75rem; border: 1px solid #8593a3; border-radius: .375rem; font: inherit; color: var(--ink); }
+  textarea { min-height: 6rem; resize: vertical; }
+  .other { margin-top: .375rem; }
+  .hint { margin: -.25rem 0 .5rem; font-size: .9375rem; color: var(--soft); }
+  .send { margin-block: 2.5rem 3rem; }
+  .send button { width: 100%; min-height: 3rem; border: 0; border-radius: .375rem; background: var(--blue); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  .send button:hover { background: var(--blue-deep); }
+  .send button:disabled { opacity: .6; }
+  .error { color: #9c1133; font-weight: 600; }
+  .error:empty { display: none; }
+  .done { padding-block: 3rem; }
+  .done h1 { margin: 0 0 .75rem; color: var(--bordo); line-height: 1.2; }
+  .trap { position: absolute; left: -9999px; }
+  :focus-visible { outline: 3px solid #5f93c9; outline-offset: 2px; }
+</style>
+
+<header>
+  <div class="wrap">
+    <div class="bar">
+      <strong>J-1 Stowe</strong>
+      <div class="langs" role="group" aria-label="Idioma / Idioma">
+        <button data-lang="es">Español</button>
+        <button data-lang="pt">Português</button>
+      </div>
+    </div>
+    <div class="intro" id="intro"><h1></h1><p></p></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <form id="survey" novalidate>
+    <div id="questions"></div>
+    <label class="trap" aria-hidden="true">Website <input name="website" id="website" tabindex="-1" autocomplete="off"></label>
+    <div class="send">
+      <p class="error" id="error" role="alert"></p>
+      <button id="submit"></button>
+    </div>
+  </form>
+  <div class="done" id="done" hidden><h1></h1><p></p></div>
+</main>
+
+<script>
+// Each question: id, type, text in Spanish and Portuguese, and options.
+// Options are [saved value, Spanish, Portuguese]. The saved value stays the same in both languages.
+const OTHER = ["other", "Otro", "Outro"];
+const SECTIONS = [
+  { es: "Sobre ti", pt: "Sobre você", questions: [
+    { id: "country", type: "one", required: true, es: "¿De qué país eres?", pt: "De qual país você é?",
+      options: [["peru", "Perú", "Peru"], ["costa_rica", "Costa Rica", "Costa Rica"], ["argentina", "Argentina", "Argentina"], ["brazil", "Brasil", "Brasil"], ["chile", "Chile", "Chile"], OTHER] },
+    { id: "first_season", type: "one", es: "¿Es tu primera temporada en EE. UU.?", pt: "É sua primeira temporada nos EUA?",
+      options: [["yes", "Sí", "Sim"], ["no", "No", "Não"]] },
+    { id: "job", type: "many", es: "¿En qué área trabajas?", pt: "Em qual área você trabalha?",
+      options: [["lift_ops", "Lift ops / ticket scanners", "Lift ops / ticket scanners"], ["base_ops", "Base ops / janitors", "Base ops / janitors"], ["food_beverage", "Food & beverage", "Food & beverage"], ["support", "Support", "Support"], ["instructor", "Instructor de ski o snowboard", "Instrutor de esqui ou snowboard"], OTHER] },
+  ]},
+  { es: "El viaje", pt: "A viagem", questions: [
+    { id: "route", type: "one", es: "¿Cómo llegaste a Stowe desde tu país?", pt: "Como você chegou a Stowe do seu país?",
+      options: [["fly_btv", "Vuelo hasta Burlington (BTV)", "Voo até Burlington (BTV)"], ["boston_bus", "Vuelo a Boston y luego bus o tren", "Voo para Boston e depois ônibus ou trem"], ["boston_car", "Vuelo a Boston y luego auto", "Voo para Boston e depois carro"], ["nyc_bus", "Vuelo a Nueva York y luego bus o tren", "Voo para Nova York e depois ônibus ou trem"], OTHER] },
+    { id: "trip_cost", type: "number", es: "¿Cuánto te costó todo el viaje hasta Stowe?", pt: "Quanto custou a viagem inteira até Stowe?", hint: { es: "En dólares (USD), aproximado.", pt: "Em dólares (USD), aproximado." } },
+    { id: "last_leg", type: "one", es: "¿Cómo hiciste el último tramo hasta Stowe?", pt: "Como você fez o último trecho até Stowe?",
+      options: [["shared_ride", "Ride compartido", "Carona compartilhada"], ["uber", "Uber o Lyft", "Uber ou Lyft"], ["free_bus", "Bus gratuito", "Ônibus gratuito"], ["employer", "Me fue a buscar el empleador", "O empregador me buscou"], OTHER] },
+    { id: "last_leg_cost", type: "number", es: "¿Cuánto pagaste por ese último tramo?", pt: "Quanto você pagou por esse último trecho?", hint: { es: "En dólares (USD). Pon 0 si fue gratis.", pt: "Em dólares (USD). Coloque 0 se foi grátis." } },
+  ]},
+  { es: "Dinero y vivienda", pt: "Dinheiro e moradia", questions: [
+    { id: "cash", type: "number", es: "¿Cuánto dinero trajiste para vivir hasta tu primer sueldo?", pt: "Quanto dinheiro você trouxe para viver até o primeiro salário?", hint: { es: "En dólares (USD).", pt: "Em dólares (USD)." } },
+    { id: "cash_enough", type: "one", es: "¿Te alcanzó?", pt: "Foi suficiente?",
+      options: [["extra", "Sí, y me sobró", "Sim, e sobrou"], ["just", "Justo", "Na conta"], ["not_enough", "No me alcanzó", "Não foi suficiente"]] },
+    { id: "housing", type: "one", es: "¿Dónde vives?", pt: "Onde você mora?",
+      options: [["northern_lights", "Northern Lights", "Northern Lights"], ["the_inn", "The Inn", "The Inn"], ["the_dorms", "The Dorms", "The Dorms"], OTHER] },
+    { id: "housing_cost", type: "number", es: "¿Cuánto pagas de arriendo al mes?", pt: "Quanto você paga de aluguel por mês?", hint: { es: "En dólares (USD), solo tu parte.", pt: "Em dólares (USD), só a sua parte." } },
+    { id: "housing_rating", type: "scale", es: "¿Qué tan conforme estás con tu vivienda?", pt: "Quão satisfeito você está com sua moradia?",
+      ends: { es: ["Nada", "Muy conforme"], pt: ["Nada", "Muito satisfeito"] } },
+    { id: "shops", type: "many", es: "¿Dónde compras comida y cosas básicas?", pt: "Onde você compra comida e coisas básicas?",
+      options: [["shaws", "Shaw's (Stowe)", "Shaw's (Stowe)"], ["hannaford", "Hannaford (Morrisville)", "Hannaford (Morrisville)"], ["dollar_tree", "Dollar Tree (Morrisville)", "Dollar Tree (Morrisville)"], ["marshalls", "Marshalls", "Marshalls"], OTHER] },
+  ]},
+  { es: "La información", pt: "A informação", questions: [
+    { id: "hardest", type: "many", es: "¿Qué fue más difícil de averiguar antes de llegar?", pt: "O que foi mais difícil de descobrir antes de chegar?",
+      options: [["transport", "Cómo llegar", "Como chegar"], ["housing", "Vivienda", "Moradia"], ["money", "Cuánto dinero traer", "Quanto dinheiro trazer"], ["shopping", "Dónde comprar", "Onde comprar"], ["paperwork", "Trámites (SSN, banco, teléfono)", "Documentos (SSN, banco, celular)"], ["work", "Trabajo y horarios", "Trabalho e horários"], ["health", "Salud y seguro", "Saúde e seguro"], OTHER] },
+    { id: "sources", type: "many", es: "¿Dónde buscaste información?", pt: "Onde você procurou informação?",
+      options: [["whatsapp", "Grupos de WhatsApp", "Grupos de WhatsApp"], ["agency", "Agencia de intercambio", "Agência de intercâmbio"], ["employer", "El empleador", "O empregador"], ["social", "Facebook, Instagram o TikTok", "Facebook, Instagram ou TikTok"], ["friends", "Amigos que ya habían ido", "Amigos que já tinham ido"], ["google", "Google o YouTube", "Google ou YouTube"], OTHER] },
+    { id: "wish", type: "text", es: "¿Qué te habría gustado saber antes de llegar?", pt: "O que você gostaria de ter sabido antes de chegar?" },
+    { id: "app_use", type: "one", es: "Si una app reuniera esta información, ¿la usarías?", pt: "Se um app reunisse essas informações, você usaria?",
+      options: [["yes", "Sí", "Sim"], ["maybe", "Tal vez", "Talvez"], ["no", "No", "Não"]] },
+  ]},
+];
+
+const TEXT = {
+  es: { title: "¿Qué te habría servido saber antes de llegar a Stowe?", intro: "Somos estudiantes J-1 en Stowe y estamos armando una guía para los que vienen después. Son 5 minutos. Es anónima: no pedimos nombre ni correo.",
+        send: "Enviar respuestas", sending: "Enviando…", other: "¿Cuál?", required: "Responde de qué país eres.", failed: "No se pudieron enviar. Revisa tu conexión y vuelve a intentarlo.",
+        doneTitle: "¡Gracias!", doneText: "Tus respuestas ayudan a los próximos estudiantes J-1. Puedes compartir este link con otros." },
+  pt: { title: "O que teria ajudado você a saber antes de chegar em Stowe?", intro: "Somos estudantes J-1 em Stowe e estamos montando um guia para quem vem depois. Leva 5 minutos. É anônima: não pedimos nome nem e-mail.",
+        send: "Enviar respostas", sending: "Enviando…", other: "Qual?", required: "Responda de qual país você é.", failed: "Não foi possível enviar. Verifique sua conexão e tente de novo.",
+        doneTitle: "Obrigado!", doneText: "Suas respostas ajudam os próximos estudantes J-1. Você pode compartilhar este link com outras pessoas." },
+};
+
+const $ = id => document.getElementById(id);
+const make = (tag, className, text) => {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text) element.textContent = text;
+  return element;
+};
+let lang = new URLSearchParams(location.search).get("lang") === "pt" || navigator.language.startsWith("pt") ? "pt" : "es";
+
+// Keep what the person already answered when they switch language.
+function currentAnswers() {
+  const answers = {};
+  for (const question of SECTIONS.flatMap(section => section.questions)) {
+    if (question.type === "many") {
+      answers[question.id] = [...document.querySelectorAll(`[name="${question.id}"]:checked`)].map(box => box.value);
+    } else if (question.type === "one" || question.type === "scale") {
+      answers[question.id] = document.querySelector(`[name="${question.id}"]:checked`)?.value ?? "";
+    } else {
+      answers[question.id] = ($(`q-${question.id}`)?.value ?? "").trim();
+    }
+    const other = $(`other-${question.id}`)?.value.trim();
+    if (other) answers[`${question.id}_other`] = other;
+  }
+  return answers;
+}
+
+function option(question, value, label, checked) {
+  const row = make("label", "opt"), input = make("input");
+  input.type = question.type === "many" ? "checkbox" : "radio";
+  input.name = question.id;
+  input.value = value;
+  input.checked = checked;
+  row.append(input, label);
+  return row;
+}
+
+function render(saved = {}) {
+  document.documentElement.lang = lang === "pt" ? "pt-BR" : "es";
+  const words = TEXT[lang];
+  document.title = lang === "pt" ? "Pesquisa J-1 em Stowe" : "Encuesta J-1 en Stowe";
+  document.querySelectorAll("[data-lang]").forEach(button => { button.ariaPressed = String(button.dataset.lang === lang); });
+  $("intro").firstChild.textContent = words.title;
+  $("intro").lastChild.textContent = words.intro;
+  $("submit").textContent = words.send;
+  $("done").firstChild.textContent = words.doneTitle;
+  $("done").lastChild.textContent = words.doneText;
+
+  $("questions").replaceChildren(...SECTIONS.flatMap(section => [make("h2", "", section[lang]), ...section.questions.map(question => {
+    const value = saved[question.id];
+    if (question.type === "number" || question.type === "text") {
+      const box = make("div", "q"), label = make("label", "", question[lang]);
+      const input = make(question.type === "text" ? "textarea" : "input");
+      input.id = label.htmlFor = `q-${question.id}`;
+      if (question.type === "number") { input.type = "number"; input.min = "0"; input.max = "100000"; input.inputMode = "numeric"; }
+      input.value = value ?? "";
+      box.append(label);
+      if (question.hint) box.append(make("p", "hint", question.hint[lang]));
+      box.append(input);
+      return box;
+    }
+    const group = make("fieldset");
+    group.append(make("legend", "", question[lang]));
+    if (question.type === "scale") {
+      const scale = make("div", "scale"), ends = make("div", "ends");
+      scale.append(...["1", "2", "3", "4", "5"].map(number => option(question, number, number, value === number)));
+      ends.append(make("span", "", question.ends[lang][0]), make("span", "", question.ends[lang][1]));
+      group.append(scale, ends);
+      return group;
+    }
+    group.append(...question.options.map(([key, es, pt]) => option(question, key, lang === "pt" ? pt : es, Array.isArray(value) ? value.includes(key) : value === key)));
+    if (question.options.includes(OTHER)) {
+      const other = make("input", "other");
+      other.type = "text";
+      other.id = `other-${question.id}`;
+      other.maxLength = 200;
+      other.placeholder = words.other;
+      other.ariaLabel = `${question[lang]} ${words.other}`;
+      other.value = saved[`${question.id}_other`] ?? "";
+      group.append(other);
+      const check = () => { other.hidden = !document.querySelector(`[name="${question.id}"][value="other"]:checked`); };
+      group.addEventListener("change", check);
+      check();
+    }
+    return group;
+  })]));
+}
+
+document.querySelectorAll("[data-lang]").forEach(button => {
+  button.onclick = () => { const saved = currentAnswers(); lang = button.dataset.lang; render(saved); };
+});
+
+$("survey").onsubmit = async event => {
+  event.preventDefault();
+  const answers = currentAnswers(), words = TEXT[lang];
+  $("error").textContent = "";
+  if (!answers.country) {
+    $("error").textContent = words.required;
+    document.querySelector('[name="country"]').focus();
+    return;
+  }
+  $("submit").disabled = true;
+  $("submit").textContent = words.sending;
+  try {
+    const response = await fetch("/survey", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lang, answers, website: $("website").value }),
+    });
+    if (!response.ok) throw new Error();
+    $("survey").hidden = true;
+    $("done").hidden = false;
+    scrollTo(0, 0);
+  } catch {
+    $("error").textContent = words.failed;
+    $("submit").disabled = false;
+    $("submit").textContent = words.send;
+  }
+};
+
+render();
+</script>
+</html>
